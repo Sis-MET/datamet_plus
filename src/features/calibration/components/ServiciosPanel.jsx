@@ -238,7 +238,7 @@ const inicioDelAnio = () => `${new Date().getFullYear()}-01-01`;
 /**
  * `onAbrir(codigo)` abre la página del registro del servicio. `actualizar`
  * cambia al volver de un registro, para releer los estados. `onVerPatrones`
- * lleva a Equipos › Patrones desde el aviso de cálculos provisionales.
+ * lleva a Gestión de patrones desde el aviso de cálculos provisionales.
  */
 export function ServiciosPanel({ onAbrir, actualizar = 0, onVerPatrones }) {
   const baseId = useId();

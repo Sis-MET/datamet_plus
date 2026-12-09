@@ -99,7 +99,7 @@ function Secciones({ cambios, avisos = [] }) {
         <CampoNumero ruta="parametros.conveccion.deltaTSinDato" etiqueta="ΔT sin dato de estabilización" />
       </Seccion>
 
-      <Seccion meta={S.pesas} titulo="Aptitud de las pesas patrón" cambios={cambios} descripcion="Cómo se decide si una pesa es apta para su clase con los valores de su certificado (Equipos › Patrones). No cambia el cálculo: las pesas se usan siempre con su corrección y su U del certificado (EURAMET 7.1.2).">
+      <Seccion meta={S.pesas} titulo="Aptitud de las pesas patrón" cambios={cambios} descripcion="Cómo se decide si una pesa es apta para su clase con los valores de su certificado (Equipos y patrones › Gestión de patrones). No cambia el cálculo: las pesas se usan siempre con su corrección y su U del certificado (EURAMET 7.1.2).">
         <CampoOpciones ruta="parametros.pesas.aptitud" etiqueta="Criterio de aptitud" opciones={APTITUD_PESAS} />
       </Seccion>
 

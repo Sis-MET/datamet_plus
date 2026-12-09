@@ -302,7 +302,7 @@ export function CalibrationPage() {
       {/* Validación del motor con los ejemplos publicados (7.11.2). */}
       {tab === 'validacion' && <ValidacionPagina />}
       {/* Libro de certificados emitidos; «Abrir registro» lleva al registro del servicio. */}
-      {/* Equipos › Patrones: qué le falta a cada patrón; «Piezas y valores» abre su ficha de Equipos. */}
+      {/* Equipos y patrones › Gestión de patrones: qué le falta a cada patrón; «Piezas y valores» abre su ficha de Equipos. */}
       {tab === 'patrones' && (
         <PatronesPanel
           version={historyVersion}

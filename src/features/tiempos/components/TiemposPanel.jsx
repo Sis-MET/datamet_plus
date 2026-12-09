@@ -38,7 +38,7 @@ const AREAS = {
   calibracion: {
     nombre: 'Calibración',
     descripcion: 'Cuánto dura cada calibración, de la hora de inicio del servicio a la de las condiciones ambientales finales, que se toman al terminar.',
-    origen: 'Si la hora final está mal, se corrige en el registro del servicio (Certificados › Registros) y aquí vale la corregida.',
+    origen: 'Si la hora final está mal, se corrige en el registro del servicio (Certificados › Registro y emisión) y aquí vale la corregida.',
     orden: 'SECA',
     grupo: 'Capacidad máxima',
     grupos: 'Horas por capacidad máxima',

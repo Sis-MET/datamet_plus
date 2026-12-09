@@ -573,8 +573,8 @@ export function RimFormPage({ currentUser }) {
             </p>
             <p className="text-fg-muted">
               {registrado.pdf
-                ? 'El PDF se descargó con este código. Puede consultarlo en la pestaña Registros.'
-                : 'No se pudo generar el PDF; el RIM quedó registrado y puede consultarlo en la pestaña Registros.'}
+                ? 'El PDF se descargó con este código. Puede consultarlo en Historial de RIM.'
+                : 'No se pudo generar el PDF; el RIM quedó registrado y puede consultarlo en Historial de RIM.'}
             </p>
           </div>
         </div>

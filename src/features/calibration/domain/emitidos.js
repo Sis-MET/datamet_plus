@@ -1,4 +1,4 @@
-/** Certificados emitidos (Calibración › Certificados › Emitidos): filtros y textos. */
+/** Certificados emitidos (Calibración › Certificados › Certificados emitidos): filtros y textos. */
 
 export const ESTADOS_CERTIFICADO = {
   VIGENTE: { label: 'Vigente', tone: 'success', descripcion: 'Firmado y entregado' },

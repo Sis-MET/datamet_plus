@@ -460,7 +460,7 @@ function Cambios({ historial }) {
 }
 
 /**
- * Pestaña «Avisos»: todo lo que requiere atención y la configuración del
+ * Pestaña «Alertas y avisos»: todo lo que requiere atención y la configuración del
  * correo diario (anticipación, repetición, hora, destinatarios).
  */
 export function AvisosPanel({ onAbrirInforme }) {

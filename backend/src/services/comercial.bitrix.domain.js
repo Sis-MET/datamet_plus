@@ -321,7 +321,7 @@ const propuestaFactura = (neg, { cliente, categoriasPorCodigo, responsable, busc
   const avisar = (codigo, texto) => avisos.push({ codigo, texto });
   for (const f of facturas) avisar('facturada', `Ya tiene la factura N.º ${f.numero} de ${f.gestion}.`);
   if (!cliente) avisar('cliente', 'No se encontró el cliente en DataMET: elígelo antes de registrar.');
-  if (!responsable?.usuarioId) avisar('responsable', 'El responsable de Bitrix24 todavía no tiene su persona en DataMET (pestaña Bitrix24 › Responsables).');
+  if (!responsable?.usuarioId) avisar('responsable', 'El responsable de Bitrix24 todavía no tiene su persona en DataMET (Comercial › Negociaciones Bitrix24 › Responsables).');
   if (lineas.length > 1) avisar('repartir', 'Reparte el monto de la negociación entre las líneas.');
   if (!lineas.length) avisar('categorias', 'Elige las categorías: la negociación no dice qué se factura.');
 

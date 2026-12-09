@@ -29,7 +29,7 @@ test('Ctrl+B oculta y muestra la barra lateral y recuerda la preferencia', async
 
   const sidebar = page.locator('#app-sidebar');
   const nav = page.getByRole('navigation', { name: 'Módulos' });
-  await expect(nav.getByRole('button', { name: 'RIM', exact: true })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Recepción (RIM)', exact: true })).toBeVisible();
 
   await page.keyboard.press('Control+b');
   await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(2);
@@ -40,7 +40,7 @@ test('Ctrl+B oculta y muestra la barra lateral y recuerda la preferencia', async
 
   await page.keyboard.press('Control+b');
   await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(200);
-  await expect(nav.getByRole('button', { name: 'Cronograma' })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Cronograma Métrica' })).toBeVisible();
 });
 
 test('cada apartado tiene su dirección y el botón Atrás vuelve al anterior', async ({ page }) => {
@@ -50,18 +50,18 @@ test('cada apartado tiene su dirección y el botón Atrás vuelve al anterior', 
   await expect(page).toHaveURL(/\/rim\/registros$/);
 
   const nav = page.getByRole('navigation', { name: 'Módulos' });
-  await nav.getByRole('button', { name: 'Cronograma' }).click();
+  await nav.getByRole('button', { name: 'Cronograma Métrica' }).click();
   await expect(page).toHaveURL(/\/cronograma$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Cronograma Métrica' })).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(/\/rim\/registros$/);
   // La barra superior nombra el apartado y la sección abierta.
-  await expect(page.getByRole('heading', { level: 1, name: /^RIM ?: Registros$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Recepción \(RIM\) ?: Historial de RIM$/ })).toBeVisible();
 
-  await nav.getByRole('link', { name: 'Numeración' }).click();
+  await nav.getByRole('link', { name: 'Numeración y talonarios' }).click();
   await expect(page).toHaveURL(/\/rim\/numeracion$/);
-  await expect(page.getByRole('heading', { level: 1, name: /^RIM ?: Numeración$/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /^Recepción \(RIM\) ?: Numeración y talonarios$/ })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/\/rim\/registros$/);
 
@@ -76,20 +76,21 @@ test('cada área despliega sus secciones y cada una abre su pestaña', async ({ 
 
   const nav = page.getByRole('navigation', { name: 'Módulos' });
   // El apartado actual llega abierto, con su sección marcada.
-  const rim = nav.getByRole('button', { name: 'RIM', exact: true });
+  const rim = nav.getByRole('button', { name: 'Recepción (RIM)', exact: true });
   await expect(rim).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.getByRole('link', { name: 'Numeración' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: 'Numeración y talonarios' })).toHaveAttribute('aria-current', 'page');
 
   // Una sola sub-lista abierta: desplegar Calibración cierra la de RIM.
   const calibracion = nav.getByRole('button', { name: 'Calibración' });
   await calibracion.click();
   await expect(calibracion).toHaveAttribute('aria-expanded', 'true');
   await expect(rim).toHaveAttribute('aria-expanded', 'false');
-  await expect(nav.getByRole('link', { name: 'Numeración' })).toBeHidden();
+  await expect(nav.getByRole('link', { name: 'Numeración y talonarios' })).toBeHidden();
 
-  await nav.getByRole('link', { name: 'Equipos' }).click();
+  await nav.getByRole('button', { name: 'Equipos y patrones' }).click();
+  await nav.getByRole('link', { name: 'Inventario de equipos' }).click();
   await expect(page).toHaveURL(/\/calibracion\/equipos$/);
-  await expect(nav.getByRole('link', { name: 'Equipos' })).toHaveAttribute('aria-current', 'page');
+  await expect(nav.getByRole('link', { name: 'Inventario de equipos' })).toHaveAttribute('aria-current', 'page');
 
   await page.goBack();
   await expect(page).toHaveURL(/\/rim\/numeracion$/);
@@ -105,7 +106,7 @@ test('en móvil Ctrl+B abre el menú como panel y Escape lo cierra', async ({ pa
 
   await page.keyboard.press('Control+b');
   await expect(drawer).toBeVisible();
-  await expect(drawer.getByRole('button', { name: 'Cronograma' })).toBeVisible();
+  await expect(drawer.getByRole('button', { name: 'Cronograma Métrica' })).toBeVisible();
 
   await page.keyboard.press('Escape');
   await expect(drawer).toBeHidden();

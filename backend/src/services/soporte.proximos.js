@@ -428,7 +428,7 @@ const historialEnvios = async (desde) => {
   }));
 };
 
-/** Pestaña «Avisos»: lo que requiere atención hoy y la configuración del correo. */
+/** Pestaña «Alertas y avisos»: lo que requiere atención hoy y la configuración del correo. */
 const getAlertSettings = async (user) => {
   const hoy = todayLocal();
   const [{ ajustes, equipos }, contactos, envios, historial, actor] = await Promise.all([

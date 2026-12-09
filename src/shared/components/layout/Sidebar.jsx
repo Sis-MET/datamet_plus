@@ -70,8 +70,8 @@ function SectionLink({ view, section, active, badge, onNavigate }) {
 }
 
 /**
- * Sección con su propio desplegable (Calibración › Certificados: Registros y
- * Método de cálculo). Se abre sola al entrar a una de sus páginas.
+ * Sección con su propio desplegable (Calibración › Certificados: Registro y
+ * emisión, Certificados emitidos…). Se abre sola al entrar a una de sus páginas.
  */
 function SectionGroup({ view, section, inModule, activeSection, onNavigate }) {
   const contieneActiva = inModule && section.children.some(child => child.id === activeSection);
@@ -439,7 +439,7 @@ export function Sidebar({
         aria-label="Menú de navegación"
         inert={!isOpen}
         className={cn(
-          'theme-navy glass fixed inset-y-2 left-2 z-[61] w-[min(19rem,calc(100vw-1rem))] overflow-hidden rounded-[20px] border',
+          'theme-navy glass fixed inset-y-2 left-2 z-[61] w-[min(20rem,calc(100vw-1rem))] overflow-hidden rounded-[20px] border',
           // Entra con la curva de Métrica; sale más rápido y sin rebote.
           isOpen
             ? 'visible translate-x-0 opacity-100 transition-[transform,opacity,visibility] duration-300 ease-expo'

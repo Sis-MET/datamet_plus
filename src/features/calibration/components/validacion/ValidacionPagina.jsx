@@ -88,7 +88,7 @@ function Evidencias({ evidencias, onVer, viendo }) {
 }
 
 /**
- * Calibración › Certificados › Validación: los ejemplos publicados (EURAMET
+ * Calibración › Certificados › Validación del cálculo: los ejemplos publicados (EURAMET
  * Anexo H, Guía SIM Apéndice G, GUM G.2) recalculados ahora con el motor del
  * servidor, valor por valor, y la evidencia registrada por versión (7.11.2).
  */

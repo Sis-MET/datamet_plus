@@ -209,7 +209,7 @@ test('Comercial factura una negociación de Bitrix24 con sus datos ya puestos', 
   const { enviados } = await preparar(page);
   await page.goto('/comercial/bitrix');
 
-  await expect(page.getByRole('navigation', { name: 'Módulos' }).getByRole('link', { name: 'Bitrix24', exact: true })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('navigation', { name: 'Módulos' }).getByRole('link', { name: 'Negociaciones Bitrix24', exact: true })).toBeVisible({ timeout: 30000 });
   await expect(visible(page, 'Calibración de 6 balanzas, planta norte')).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole('status').filter({ hasText: 'Sincronizada' })).toBeVisible();
   const situaciones = page.getByRole('group', { name: 'Filtrar por situación' });

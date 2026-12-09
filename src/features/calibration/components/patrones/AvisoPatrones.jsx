@@ -7,9 +7,9 @@ const anioActual = () => new Date().getFullYear();
 const cargar = () => calibrationApi.estadoPatrones(anioActual());
 
 /**
- * Aviso en Calibración › Certificados › Registros: cuántos servicios del año
- * salen provisionales porque a sus patrones les faltan datos, con el enlace a
- * Equipos › Patrones. No aparece si no hay ninguno o si no se puede leer.
+ * Aviso en Calibración › Certificados › Registro y emisión: cuántos servicios
+ * del año salen provisionales porque a sus patrones les faltan datos, con el
+ * enlace a Equipos y patrones › Gestión de patrones. No aparece si no hay ninguno o si no se puede leer.
  */
 export function AvisoPatrones({ onVer }) {
   const { data } = useResource(cargar);
@@ -23,7 +23,7 @@ export function AvisoPatrones({ onVer }) {
         En {data.anio}, <strong>{r.serviciosProvisionales} de {r.servicios}</strong> servicios salen con cálculo provisional porque a sus patrones les faltan datos
         ({faltan} {faltan === 1 ? 'patrón por completar' : 'patrones por completar'}).
       </p>
-      {onVer && <Button size="sm" variant="secondary" onClick={onVer}>Ver en Equipos › Patrones</Button>}
+      {onVer && <Button size="sm" variant="secondary" onClick={onVer}>Ver en Gestión de patrones</Button>}
     </div>
   );
 }

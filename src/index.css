@@ -54,7 +54,8 @@
   --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.7);
   --scrim: rgb(0 20 46 / 0.32);
 
-  --sidebar-width: 256px;
+  /* Ancho para que los nombres de las secciones se lean enteros, sin cortarse. */
+  --sidebar-width: 288px;
   --topbar-height: 56px;
 
   /* Movimiento: la misma curva del sitio de Métrica. Entra con calma y sale

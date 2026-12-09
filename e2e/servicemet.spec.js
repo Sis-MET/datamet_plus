@@ -149,8 +149,8 @@ test('el jefe de Calibración aprueba la versión validada y registra su puesta 
 
   // La sección se abre desde la barra lateral y la barra superior la nombra.
   const nav = page.getByRole('navigation', { name: 'Módulos' });
-  await expect(nav.getByRole('link', { name: 'Versiones ServiceMET' })).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByRole('heading', { level: 1, name: /^Calibración ?: Versiones ServiceMET$/ })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Versiones de ServiceMET' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('heading', { level: 1, name: /^Calibración ?: Versiones de ServiceMET$/ })).toBeVisible();
 
   await expect(page.getByRole('heading', { name: /ServiceMET 6\.3\.5\+17 en uso/ })).toBeVisible();
   await expect(page.getByText('La versión 6.4.1+19 está validada y espera tu aprobación.')).toBeVisible();

@@ -39,23 +39,30 @@ export const veControlCambios = (user) => isSystemAdmin(user) || esJefeDe('calib
 // lleva el contador del apartado cuando la sub-lista está abierta. Una sección
 // con `permiso` la ve solo quien lo tiene, sea o no del área del apartado:
 // quien no es del área entra solo a esas secciones.
+//
+// Los nombres dicen qué hay en cada página para quien no conoce el sistema:
+// mejor «Historial de RIM» que «Registros», «Certificados emitidos» que
+// «Emitidos». Lo mismo se llama igual en todos los apartados («Alertas y
+// avisos» en Calibración y en Soporte técnico).
 export const APP_VIEWS = {
   rim: {
     id: 'rim',
-    label: 'RIM',
+    label: 'Recepción (RIM)',
     title: 'Recepción de instrumentos (RIM)',
-    description: 'Registros, numeración y formulario de recepción de instrumentos',
+    description: 'Historial, numeración y formulario de recepción de instrumentos',
     icon: ClipboardCheck,
     inNav: true,
     sections: [
-      { id: 'registros', label: 'Registros' },
-      { id: 'numeracion', label: 'Numeración' },
+      { id: 'registros', label: 'Historial de RIM' },
+      // Los talonarios de números que recibió cada teléfono.
+      { id: 'numeracion', label: 'Numeración y talonarios' },
       { id: 'nuevo', label: 'Nuevo RIM' },
     ],
   },
   calendar: {
     id: 'calendar',
-    label: 'Cronograma',
+    // El de toda la empresa; no confundirlo con el cronograma interno de Calibración.
+    label: 'Cronograma Métrica',
     title: 'Cronograma Métrica',
     description: 'Planificación de tareas del personal',
     icon: CalendarRange,
@@ -65,45 +72,50 @@ export const APP_VIEWS = {
     id: 'calibration',
     label: 'Calibración',
     title: 'Cronograma de calibración',
-    description: 'Calibraciones, verificaciones internas y actividades del área',
+    description: 'Equipos y patrones del laboratorio, certificados de calibración y cumplimiento',
     icon: Gauge,
     inNav: true,
     area: { id: 'calibracion', nombre: 'Calibración' },
     // Clave del apartado en el backend (MODULOS de access.areas.js), si no es la de la vista.
     modulo: 'calibracion',
+    // El cronograma interno es el plan de los equipos propios del laboratorio
+    // (no el de los clientes); en «Registro y emisión» se elabora y emite el
+    // certificado de cada servicio.
     sections: [
-      { id: 'cronograma', label: 'Cronograma' },
-      // Desplegable: el gestor de equipos y, aparte, el estado de los patrones
-      // (pesas y termohigrómetros) para los certificados; los datos se cargan
-      // siempre en la ficha de cada equipo.
+      { id: 'cronograma', label: 'Cronograma interno' },
+      // Desplegable: el inventario de equipos del laboratorio y, aparte, el
+      // estado de los patrones (pesas y termohigrómetros) para los
+      // certificados; los datos se cargan siempre en la ficha de cada equipo.
       {
         id: 'equipos',
-        label: 'Equipos',
+        label: 'Equipos y patrones',
         children: [
-          { id: 'equipos', label: 'Todos los equipos' },
-          { id: 'patrones', label: 'Patrones' },
+          { id: 'equipos', label: 'Inventario de equipos' },
+          { id: 'patrones', label: 'Gestión de patrones' },
         ],
       },
-      { id: 'actividades', label: 'Actividades' },
-      // Desplegable: los registros de los servicios de ServiceMET (con sus
-      // certificados) y el método con el que se calculan, por versión (fase 6).
+      { id: 'actividades', label: 'Actividades del área' },
+      // Desplegable: el registro de cada servicio de ServiceMET, de donde sale
+      // su certificado; el libro de los ya emitidos y el método con el que se
+      // calculan, por versión (fase 6).
       {
         id: 'certificados',
         label: 'Certificados',
         children: [
-          { id: 'certificados', label: 'Registros' },
-          { id: 'emitidos', label: 'Emitidos' },
+          { id: 'certificados', label: 'Registro y emisión' },
+          { id: 'emitidos', label: 'Certificados emitidos' },
           { id: 'metodo', label: 'Método de cálculo' },
           // Los ejemplos publicados recalculados con el motor y su evidencia (7.11.2).
-          { id: 'validacion', label: 'Validación' },
+          { id: 'validacion', label: 'Validación del cálculo' },
         ],
       },
-      { id: 'alertas', label: 'Alertas' },
+      // Lo que requiere atención y los avisos por correo, como en Soporte técnico.
+      { id: 'alertas', label: 'Alertas y avisos' },
       // Con el permiso la ve también quien no es del área (los jefes de todas las áreas).
       { id: 'tiempos', label: 'Tiempos de servicio', permiso: 'tiempos.calibracion.ver' },
-      { id: 'cumplimiento', label: 'Cumplimiento' },
+      { id: 'cumplimiento', label: 'Cumplimiento ISO 17025' },
       // Versiones de la app de los técnicos y su aprobación (17025, 7.11.2).
-      { id: 'servicemet', label: 'Versiones ServiceMET' },
+      { id: 'servicemet', label: 'Versiones de ServiceMET' },
     ],
     badgeSection: 'alertas',
   },
@@ -116,11 +128,13 @@ export const APP_VIEWS = {
     inNav: true,
     area: { id: 'soporte tecnico', nombre: 'Soporte Técnico' },
     sections: [
-      { id: 'informes', label: 'Informes' },
+      { id: 'informes', label: 'Informes de servicio' },
       { id: 'proximos', label: 'Próximos servicios' },
-      { id: 'avisos', label: 'Avisos' },
+      // Lo que requiere atención y el correo diario, como en Calibración.
+      { id: 'avisos', label: 'Alertas y avisos' },
       { id: 'tiempos', label: 'Tiempos de servicio', permiso: 'tiempos.soporte.ver' },
-      { id: 'configuracion', label: 'Configuración', visible: esJefeSoporte },
+      // Solo configura quién aprueba los informes.
+      { id: 'configuracion', label: 'Aprobadores de informes', visible: esJefeSoporte },
     ],
     // Comercial solo consulta: los informes emitidos y los próximos servicios.
     consulta: {
@@ -141,10 +155,11 @@ export const APP_VIEWS = {
     sections: [
       { id: 'facturas', label: 'Facturas' },
       { id: 'cobranza', label: 'Cuentas por cobrar' },
-      { id: 'pagos', label: 'Pagos' },
-      { id: 'reportes', label: 'Reportes' },
+      { id: 'pagos', label: 'Pagos recibidos' },
+      { id: 'reportes', label: 'Reportes de ventas' },
       { id: 'comisiones', label: 'Comisiones' },
-      { id: 'bitrix', label: 'Bitrix24' },
+      // La copia de las negociaciones del CRM frente a las facturas.
+      { id: 'bitrix', label: 'Negociaciones Bitrix24' },
     ],
     // Administración y Gerencia consultan, sin registrar ni anular.
     consulta: {

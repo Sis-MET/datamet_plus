@@ -114,7 +114,7 @@ test('Reportes: cifras, facturación por mes con su detalle y tabla, y los filtr
   const { pedidos, errores } = await preparar(page);
   await page.goto('/comercial/reportes');
 
-  await expect(page.getByRole('navigation', { name: 'Módulos' }).getByRole('link', { name: 'Reportes', exact: true })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole('navigation', { name: 'Módulos' }).getByRole('link', { name: 'Reportes de ventas', exact: true })).toBeVisible({ timeout: 30000 });
   const grafico = page.getByRole('group', { name: /Facturación por mes/ });
   await expect(grafico).toBeVisible({ timeout: 30000 });
   // Por omisión, la gestión en curso hasta hoy.

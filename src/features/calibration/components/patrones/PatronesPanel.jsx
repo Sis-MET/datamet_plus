@@ -78,7 +78,7 @@ function Patron({ patron: p, anio, onPiezas, onEquipos }) {
 }
 
 /**
- * Calibración › Certificados › Patrones: qué le falta a cada juego de pesas
+ * Calibración › Equipos y patrones › Gestión de patrones: qué le falta a cada juego de pesas
  * y termohigrómetro para que los cálculos dejen de ser provisionales, en el
  * orden en que más servicios destraba. «Piezas y valores» abre su ficha.
  */

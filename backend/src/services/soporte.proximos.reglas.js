@@ -535,7 +535,7 @@ const renderizarCorreo = ({ nombre, items, appUrl }) => {
         <tr><td style="padding:0 24px 24px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${bloques}</table>
           ${enlace}
-          <p style="margin:24px 0 0;font-size:12px;color:#707069;">Recibes este aviso según la configuración de «Avisos» del apartado Soporte técnico de DataMET+.</p>
+          <p style="margin:24px 0 0;font-size:12px;color:#707069;">Recibes este aviso según la configuración de «Alertas y avisos» del apartado Soporte técnico de DataMET+.</p>
         </td></tr>
       </table>
     </td></tr>

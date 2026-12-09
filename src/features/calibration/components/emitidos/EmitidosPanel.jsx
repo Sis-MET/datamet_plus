@@ -96,7 +96,7 @@ function Certificado({ certificado: c, onAbrir }) {
 }
 
 /**
- * Calibración › Certificados › Emitidos: el libro de certificados. Cada n.º
+ * Calibración › Certificados › Certificados emitidos: el libro de certificados. Cada n.º
  * con su emisión vigente, el cliente y el instrumento como se autorizaron, la
  * fecha de la firma y la cadena de reemisiones (7.8.8).
  */
