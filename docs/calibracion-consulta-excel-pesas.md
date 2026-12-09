@@ -1,14 +1,17 @@
-# Consulta desde Excel de los valores de las pesas patrón
+# Consulta desde Excel de los valores de las pesas patrón y los termohigrómetros
 
 Calibración lee desde su libro de Excel (F-VMET-02-7.2) los valores que la
-ficha de cada juego de pesas transcribe de su certificado en DataMET+
-(Calibración › Equipos › ficha del patrón › «Valores del certificado vigente»).
-Reemplaza la hoja EQUI_VIGENTE que el libro copia de Access.
+ficha de cada patrón transcribe de su certificado en DataMET+ (Calibración ›
+Equipos › ficha del patrón › «Valores del certificado vigente»): los de los
+juegos de pesas y, en otra hoja, los de los termohigrómetros y barómetros.
+Reemplaza las hojas EQUI_VIGENTE y EQTE que el libro copia de Access.
 
 El libro ya consulta SQL Server `DataMET` con Power Query (hoja CSV) con el
-usuario `ServiciosMET`. La consulta nueva usa esa misma conexión y lee **dos
-vistas de solo lectura** (migración 039). No da acceso a las tablas ni permite
-modificar nada.
+usuario `ServiciosMET`. Las consultas nuevas usan esa misma conexión y leen
+**vistas de solo lectura** (migraciones 039 y 040). No dan acceso a las tablas
+ni permiten modificar nada.
+
+## Pesas
 
 | Vista | Qué trae | Para qué |
 | --- | --- | --- |
@@ -19,7 +22,7 @@ Un juego cuyo certificado vigente todavía no se verificó **no aparece** en
 `VW_CAL_PESAS_VIGENTES` (NB/ISO/IEC 17025, 7.11.6): hay que verificarlo en la
 ficha. Mientras tanto se ve en el historial con `verificado` = FALSO.
 
-## Columnas
+### Columnas
 
 Todas las masas van en **mg**. Las fechas y horas, en hora de Bolivia.
 
@@ -47,6 +50,36 @@ Todas las masas van en **mg**. Las fechas y horas, en hora de Bolivia.
 En `VW_CAL_PESAS_HISTORIAL` el `emp_mg` y `apta` usan la clase actual del
 juego, también para certificados anteriores.
 
+## Termohigrómetros y barómetros
+
+Son todos los patrones que no son pesas: los instrumentos de condiciones
+ambientales (en diciembre de 2026, TH-04, TH-05 y THB-01 a THB-04). Van en
+otra hoja del libro, con una fila por punto calibrado.
+
+| Vista | Qué trae | Para qué |
+| --- | --- | --- |
+| `dbo.VW_CAL_AMBIENTE_VIGENTES` | Cada punto de temperatura, humedad y presión del **certificado vigente** de cada instrumento activo, solo si ya se **verificó**. | El cálculo de todos los días. |
+| `dbo.VW_CAL_AMBIENTE_HISTORIAL` | Los puntos de todos los certificados no anulados, verificados o no. Columnas `vigente` y `verificado`. | Revisar o recalcular con un certificado anterior. |
+
+### Columnas
+
+Las del certificado (`codigo`, `instrumento`, `certificado`, `emitido`,
+`vence`, `vencido`, `verificado_por`, `transcrito_por`…) son las mismas que en
+las pesas. Además:
+
+| Columna | Contenido |
+| --- | --- |
+| `magnitud`, `magnitud_nombre`, `unidad` | `T` Temperatura (°C), `HR` Humedad relativa (%HR) o `P` Presión (hPa). |
+| `temperatura_c` | En los puntos de humedad, la temperatura a la que se calibraron. Vacía en los demás. |
+| `punto` | Valor del punto calibrado, en su unidad. |
+| `correccion` | La que usa el cálculo: se **suma** a la lectura del instrumento. |
+| `expresado_como`, `valor_certificado` | Si el certificado da la corrección (`CORRECCION`) o el error de indicación (`ERROR`, los de presión), y el valor tal como está escrito en él. El error es la corrección con el signo cambiado. |
+| `u`, `k`, `u_estandar` | U del certificado, su k y U/k. |
+| `documento` | Número del certificado de esa magnitud, si el instrumento tiene uno por magnitud. |
+
+Por ejemplo, THB-01 a 550 hPa: el certificado da un error de 0,967 hPa
+(`valor_certificado`), así que `correccion` es −0,967 hPa.
+
 ## Conectar el libro (Calibración)
 
 1. En Excel: **Datos › Obtener datos › De una base de datos › Desde una base
@@ -57,6 +90,11 @@ juego, también para certificados anteriores.
 4. En el navegador, elegir `VW_CAL_PESAS_VIGENTES` y **Cargar** (o
    **Transformar datos** para quedarse con algunas columnas).
 5. Para actualizar: **Datos › Actualizar todo**.
+
+Para los termohigrómetros, repetir los pasos 1 a 4 eligiendo
+`VW_CAL_AMBIENTE_VIGENTES`: Excel la carga en una hoja nueva. Con
+**Seleccionar varios elementos** en el paso 4 se cargan las dos vistas de una
+vez, cada una en su hoja.
 
 La misma consulta en el editor avanzado de Power Query:
 
@@ -71,6 +109,22 @@ let
     })
 in
     Columnas
+```
+
+Y para la hoja de los termohigrómetros:
+
+```powerquery
+let
+    Origen = Sql.Database("192.168.1.5", "DataMET"),
+    Vigentes = Origen{[Schema = "dbo", Item = "VW_CAL_AMBIENTE_VIGENTES"]}[Data],
+    Columnas = Table.SelectColumns(Vigentes, {
+        "codigo", "certificado", "vence", "vencido", "magnitud", "unidad",
+        "temperatura_c", "punto", "correccion", "u", "k", "u_estandar"
+    }),
+    Ordenadas = Table.Sort(Columnas, {{"codigo", Order.Ascending}, {"magnitud", Order.Ascending},
+        {"temperatura_c", Order.Ascending}, {"punto", Order.Ascending}})
+in
+    Ordenadas
 ```
 
 Para traer un solo juego, en **Opciones avanzadas** del paso 2 se puede escribir
@@ -99,7 +153,8 @@ actualizar, el libro vuelve a traer lo que dice la ficha.
 ## Dar o quitar el acceso (Sistemas)
 
 La migración 039 crea el rol `CalibracionPatronesLectura`, con `SELECT` sobre
-las dos vistas y nada más. Para dar el acceso, se agrega al rol el usuario con
+las vistas de las pesas, y la 040 le agrega las de los termohigrómetros; nada
+más. Para dar el acceso, se agrega al rol el usuario con
 el que se conecta el libro, en la base `DataMET`:
 
 ```sql
@@ -131,3 +186,10 @@ comprobó, con una transacción revertida, que un certificado sin verificar sale
 de `VW_CAL_PESAS_VIGENTES`. La prueba
 `backend/tests/calibracion.pesas.excel.test.js` comprueba que la tabla de emp
 de la vista sea la misma que usa la aplicación.
+
+El mismo día se aplicó solo la 040 en `DataMET` (control de cambios
+CC-2026-067). Los 75 puntos vigentes de los 6 instrumentos coinciden con la
+ficha (corrección, forma en que lo da el certificado, U, k, documento y
+certificado vigente); el historial tiene 94, con los certificados anteriores
+de TH-04 y TH-05. `ServiciosMET` lee las vistas nuevas pero no
+`CAL_CERT_PUNTOS`, y no puede modificar a través de ellas.
