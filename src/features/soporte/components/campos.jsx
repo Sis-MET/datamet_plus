@@ -51,16 +51,33 @@ export function Control({ id, definicion, value, onChange, disabled, maxLength, 
   switch (definicion.tipo) {
     case 'estado':
       return <CampoValoracion id={id} label={definicion.label.replace(/:$/, '')} value={value} onChange={onChange} disabled={disabled} />;
-    case 'parrafo':
+    case 'parrafo': {
+      // Cerca del límite se ve cuánto queda: al llegar, el campo deja de
+      // aceptar texto y sin el contador parecería que se trabó.
+      const cerca = maxLength > 0 && texto.length >= maxLength * 0.8;
+      const contadorId = `${id}-largo`;
       return (
-        <textarea
-          {...comun}
-          value={texto}
-          onChange={(event) => onChange(event.target.value)}
-          rows={Math.min(10, Math.max(3, texto.split('\n').length + 1))}
-          className="field resize-y py-2.5 leading-relaxed"
-        />
+        <>
+          <textarea
+            {...comun}
+            value={texto}
+            onChange={(event) => onChange(event.target.value)}
+            rows={Math.min(12, Math.max(3, texto.split('\n').length + 1))}
+            aria-describedby={cerca ? contadorId : undefined}
+            className="field resize-y py-2.5 leading-relaxed"
+          />
+          {cerca && (
+            <p
+              id={contadorId}
+              aria-live="polite"
+              className={cn('mt-1 text-right text-[12px] tabular-nums', texto.length >= maxLength ? 'font-medium text-danger' : 'text-fg-muted')}
+            >
+              {texto.length} de {maxLength} caracteres
+            </p>
+          )}
+        </>
       );
+    }
     case 'fecha':
       return (
         <input

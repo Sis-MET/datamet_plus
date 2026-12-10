@@ -72,6 +72,27 @@ test('tipo de columna de SQL Server', () => {
   assert.equal(mapColumna({ DATA_TYPE: 'datetimeoffset' }).tipo, 'fechahora');
 });
 
+test('los textos libres no quedan limitados por el tamaño de la columna de ServiceMET', () => {
+  // Diagnóstico: la columna es NVARCHAR(1000); la corrección va a ST_INFORMES.datos.
+  for (const nombre of ['comentario_general', 'reporte', 'evaluacion', 'trabajo_realizado', 'conclusion']) {
+    const meta = mapColumna({ COLUMN_NAME: nombre, DATA_TYPE: 'nvarchar', CHARACTER_MAXIMUM_LENGTH: 1000 });
+    assert.equal(meta.max, 4000, nombre);
+    assert.equal(coercer(nombre, meta, 'a'.repeat(3999)).length, 3999);
+    assert.throws(() => coercer(nombre, meta, 'a'.repeat(4001)), /como máximo 4000 caracteres/);
+  }
+  // Verificaciones internas: el reporte era NVARCHAR(50).
+  assert.equal(mapColumna({ COLUMN_NAME: 'reporte', DATA_TYPE: 'nvarchar', CHARACTER_MAXIMUM_LENGTH: 50 }).max, 4000);
+  // El comentario de cada ítem, al menos 1000; si la columna es mayor, la columna.
+  for (const nombre of ['teclado_comentario', 'comentario_3', 'vibracion_externa_comentario']) {
+    assert.equal(mapColumna({ COLUMN_NAME: nombre, DATA_TYPE: 'nvarchar', CHARACTER_MAXIMUM_LENGTH: 200 }).max, 1000, nombre);
+  }
+  assert.equal(mapColumna({ COLUMN_NAME: 'cables_comentario', DATA_TYPE: 'nvarchar', CHARACTER_MAXIMUM_LENGTH: 2000 }).max, 2000);
+  // Los demás datos conservan el largo de su columna.
+  for (const [nombre, largo] of [['marca', 50], ['unidades', 10], ['recomendacion', 50]]) {
+    assert.equal(mapColumna({ COLUMN_NAME: nombre, DATA_TYPE: 'nvarchar', CHARACTER_MAXIMUM_LENGTH: largo }).max, largo, nombre);
+  }
+});
+
 test('las cargas de repetibilidad guardadas como entero admiten decimales', () => {
   for (const nombre of ['repetibilidad1_inicial', 'repetibilidad1_final', 'repetibilidad1']) {
     const meta = mapColumna({ COLUMN_NAME: nombre, DATA_TYPE: 'int' });

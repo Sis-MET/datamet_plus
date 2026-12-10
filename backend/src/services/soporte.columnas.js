@@ -38,14 +38,34 @@ const TIPO_COLUMNA = {
  */
 const MEDICION_EN_ENTERO = /^repetibilidad1(_(inicial|final))?$/i;
 
+/**
+ * Textos libres del informe. Lo que el área corrige o completa se guarda en
+ * ST_INFORMES.datos (NVARCHAR(MAX)), no en la columna de ServiceMET: su
+ * tamaño (1000, 500 y hasta 50 caracteres) no limita lo que se escribe aquí.
+ * Los párrafos (comentario general, reporte de falla, evaluación, trabajo
+ * realizado, conclusiones) admiten LARGO_PARRAFO y caben en una hoja del
+ * PDF; el comentario de cada ítem de una tabla, al menos LARGO_COMENTARIO.
+ */
+const LARGO_PARRAFO = 4000;
+const LARGO_COMENTARIO = 1000;
+const PARRAFOS = new Set(['comentario_general', 'reporte', 'evaluacion', 'trabajo_realizado', 'conclusion']);
+const COMENTARIO = /comentario/i;
+
+/** Largo mínimo que admite un texto, según el campo; 0 si vale el de la columna. */
+const largoTextoLibre = (nombre) => {
+  if (PARRAFOS.has(nombre)) return LARGO_PARRAFO;
+  return COMENTARIO.test(nombre) ? LARGO_COMENTARIO : 0;
+};
+
 /** Fila de INFORMATION_SCHEMA.COLUMNS → { tipo, max }. */
 const mapColumna = (row) => {
+  const nombre = String(row.COLUMN_NAME || '');
   const declarado = TIPO_COLUMNA[String(row.DATA_TYPE).toLowerCase()] || 'otro';
-  const tipo = declarado === 'entero' && MEDICION_EN_ENTERO.test(String(row.COLUMN_NAME || '')) ? 'decimal' : declarado;
+  const tipo = declarado === 'entero' && MEDICION_EN_ENTERO.test(nombre) ? 'decimal' : declarado;
   const largo = Number(row.CHARACTER_MAXIMUM_LENGTH);
   return {
     tipo,
-    max: tipo === 'texto' ? (largo > 0 ? largo : 4000) : null,
+    max: tipo === 'texto' ? Math.max(largo > 0 ? largo : LARGO_PARRAFO, largoTextoLibre(nombre)) : null,
   };
 };
 
@@ -188,6 +208,8 @@ const columnasEditables = (columnas) => Object.fromEntries(
 );
 
 module.exports = {
+  LARGO_COMENTARIO,
+  LARGO_PARRAFO,
   PROTEGIDAS,
   coercer,
   columnasDe,

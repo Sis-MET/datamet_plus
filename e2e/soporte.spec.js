@@ -327,6 +327,27 @@ test('el plan exporta un mes, varios meses y 2027 completo; la ficha muestra dob
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
+test('un comentario de 4000 caracteres se escribe, se guarda y cabe en la hoja del informe', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const estado = await preparar(page);
+  await page.goto('/');
+  // Como un diagnóstico largo: frases con números y medidas, no una sola palabra.
+  const frase = 'Se revisó la celda de carga 2 y presenta deriva de 0,15 kg al aplicar 300 kg en la esquina posterior; se recomienda su cambio. ';
+  const largo = frase.repeat(Math.ceil(4000 / frase.length)).slice(0, 4000);
+  const comentario = page.locator('#seccion-observaciones textarea').first();
+  await comentario.fill(largo);
+  await expect(comentario).toHaveValue(largo);
+  await expect(page.getByText('4000 de 4000 caracteres')).toBeVisible();
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect.poll(() => estado.cambios?.comentario_general?.length).toBe(4000);
+  // En la vista previa (las mismas hojas que se imprimen) ninguna hoja se
+  // desborda y el comentario sale entero.
+  const hojas = page.locator('.st-vista .st-doc:not(.st-medidor) .st-cuerpo');
+  await expect.poll(() => hojas.evaluateAll((cuerpos, texto) => cuerpos.length > 0
+    && cuerpos.every(cuerpo => cuerpo.scrollHeight <= cuerpo.clientHeight + 1)
+    && cuerpos.some(cuerpo => cuerpo.textContent.includes(texto)), largo.trim())).toBe(true);
+});
+
 test('al corregir un número se puede escribir el punto decimal', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const estado = await preparar(page);
