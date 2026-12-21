@@ -88,6 +88,20 @@ export function Control({ id, definicion, value, onChange, disabled, maxLength, 
           className="field h-11 font-medium tabular-nums"
         />
       );
+    // Una de una lista fija ({ value, label }): la clase, la prioridad, sí o no.
+    case 'seleccion':
+      return (
+        <select
+          id={id}
+          disabled={disabled}
+          value={texto}
+          onChange={(event) => onChange(event.target.value || null)}
+          className="field h-11 font-medium"
+        >
+          <option value="">Sin indicar</option>
+          {(definicion.opciones || []).map(opcion => <option key={opcion.value} value={opcion.value}>{opcion.label}</option>)}
+        </select>
+      );
     case 'ajuste':
     case 'recomendacion':
     case 'opciones':

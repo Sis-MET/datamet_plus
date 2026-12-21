@@ -1,12 +1,41 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Printer } from 'lucide-react';
+import { Button } from '../../../shared/components/ui/Button';
+import { Segmented } from '../../calibration/components/primitives';
+import { FORMATOS } from '../domain/formato';
 import { InformeDocumento } from './documento/InformeDocumento';
+
+/**
+ * Elige el formato de la vista previa. El nuevo está en prueba: solo se ve
+ * aquí y se imprime con la marca PRUEBA, para revisarlo con el área.
+ */
+export function SelectorFormato({ formato, onChange, onImprimir, imprimiendo = false }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <Segmented label="Formato de la vista previa" value={formato} onChange={onChange} options={FORMATOS} />
+      {formato === 'nuevo' && (
+        <>
+          <p className="min-w-[14rem] flex-1 text-[12px] leading-snug text-fg-muted">
+            En prueba: solo se ve aquí; el formulario suma las secciones «Formato nuevo». El informe se emite e imprime con el formato actual.
+          </p>
+          {onImprimir && (
+            <Button variant="secondary" size="sm" onClick={onImprimir} disabled={imprimiendo}>
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              Imprimir prueba
+            </Button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 
 /** Ancho de una hoja A4 en píxeles CSS (210 mm a 96 ppp). */
 const ANCHO_HOJA = (210 / 25.4) * 96;
 
 /** Vista previa a escala del informe, con las mismas hojas que se imprimen. */
-export function VistaPrevia({ plantilla, numero, valores, fotos, borrador, pie, notas, className }) {
+export function VistaPrevia({ className, ...documento }) {
   const contenedorRef = useRef(null);
   const [escala, setEscala] = useState(0.6);
 
@@ -26,7 +55,7 @@ export function VistaPrevia({ plantilla, numero, valores, fotos, borrador, pie, 
   return (
     <div ref={contenedorRef} className={`st-vista ${className || ''}`}>
       <div style={{ zoom: escala }}>
-        <InformeDocumento plantilla={plantilla} numero={numero} valores={valores} fotos={fotos} borrador={borrador} pie={pie} notas={notas} />
+        <InformeDocumento {...documento} />
       </div>
     </div>
   );
@@ -37,7 +66,7 @@ export function VistaPrevia({ plantilla, numero, valores, fotos, borrador, pie, 
  * monta las hojas fuera de la pantalla, espera las fuentes y las fotos, pone
  * el nombre del archivo en el título de la página y abre la impresión.
  */
-export function Impresion({ plantilla, numero, valores, fotos, borrador, pie, notas, titulo, onTerminar }) {
+export function Impresion({ titulo, onTerminar, ...documento }) {
   const raizRef = useRef(null);
   const [raiz] = useState(() => {
     const nodo = document.createElement('div');
@@ -81,7 +110,7 @@ export function Impresion({ plantilla, numero, valores, fotos, borrador, pie, no
 
   return createPortal(
     <div ref={raizRef}>
-      <InformeDocumento plantilla={plantilla} numero={numero} valores={valores} fotos={fotos} borrador={borrador} pie={pie} notas={notas} />
+      <InformeDocumento {...documento} />
     </div>,
     raiz,
   );

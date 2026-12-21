@@ -1,9 +1,11 @@
-import { forwardRef, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useMemo, useRef } from 'react';
 import logoMetrica from '../../../../assets/logoMetrica2.png';
 import { decimalesInstrumento, rangosInstrumento } from '../../domain/calculos';
+import { bloqueConDatos } from '../../domain/formato';
 import { hojasDeFotos, textoPie } from '../../domain/informe';
-import { paginar } from '../../domain/paginacion';
 import { Bloque, EncabezadoInforme } from './bloques';
+import { InformeNuevo } from './nuevo/InformeNuevo';
+import { usePaginacion } from './usePaginacion';
 
 /** Membrete de las plantillas: logotipo y direcciones de La Paz y Santa Cruz. */
 function Membrete() {
@@ -51,20 +53,22 @@ function Pie({ pie, pagina, total }) {
   );
 }
 
-function Hoja({ borrador, pie, pagina, total, children }) {
+/** Marca de agua: BORRADOR sin emitir; si no, la que se pida (PRUEBA). */
+function Hoja({ borrador, marca, pie, pagina, total, children }) {
+  const texto = borrador ? 'BORRADOR' : marca;
   return (
     <section className="st-pagina">
       <Membrete />
       <div className="st-cuerpo">{children}</div>
       <Pie pie={pie} pagina={pagina} total={total} />
-      {borrador && <div className="st-marca" aria-hidden="true">BORRADOR</div>}
+      {texto && <div className="st-marca" aria-hidden="true">{texto}</div>}
     </section>
   );
 }
 
-function HojaFotos({ fotos, inicio, borrador, ...hoja }) {
+function HojaFotos({ fotos, inicio, ...hoja }) {
   return (
-    <Hoja borrador={borrador} {...hoja}>
+    <Hoja {...hoja}>
       <div className="st-fotos">
         <div className="st-c st-barra">REGISTRO FOTOGRAFICO</div>
         <div className="st-fotos-grid">
@@ -89,15 +93,14 @@ function HojaFotos({ fotos, inicio, borrador, ...hoja }) {
 const BLOQUE_REVISIONES = { tipo: 'texto', id: 'revisiones', titulo: 'Revisiones del informe:', campo: 'revisiones' };
 
 /**
- * Informe completo como hojas A4, igual en pantalla y en el PDF. El mismo
- * componente sirve para la vista previa y para imprimir.
+ * Formato actual: las hojas de las plantillas Excel de cada servicio, el que
+ * se emite.
  */
-export const InformeDocumento = forwardRef(function InformeDocumento(
-  { plantilla, numero, valores, fotos = [], borrador = false, pie = null, notas = null },
+const InformeActual = forwardRef(function InformeActual(
+  { plantilla, numero, valores, fotos = [], borrador = false, pie = null, notas = null, marca = null },
   ref,
 ) {
   const medidorRef = useRef(null);
-  const [paginas, setPaginas] = useState(null);
 
   const contexto = useMemo(() => ({
     rangos: rangosInstrumento(valores),
@@ -110,7 +113,11 @@ export const InformeDocumento = forwardRef(function InformeDocumento(
   // Con reemisiones, el informe cierra con el motivo de cada revisión (7.8.8).
   const bloques = [
     { tipo: 'encabezado', id: 'encabezado' },
-    ...plantilla.bloques.filter(conTexto),
+    ...plantilla.bloques
+      // Secciones que solo tiene el formulario (las pruebas iniciales del IMPA).
+      .filter(bloque => bloque.tipo !== 'soloEditor')
+      .filter(conTexto)
+      .filter(bloque => bloqueConDatos(bloque, valores, contexto)),
     ...(notas ? [BLOQUE_REVISIONES] : []),
   ];
 
@@ -120,37 +127,8 @@ export const InformeDocumento = forwardRef(function InformeDocumento(
     return <Bloque bloque={bloque} valores={valores} contexto={contexto} />;
   };
 
-  // Medir en cada cambio de datos: el informe se pagina como se imprimirá.
-  useLayoutEffect(() => {
-    const medidor = medidorRef.current;
-    if (!medidor) return undefined;
-    const medir = () => {
-      const cuerpo = medidor.querySelector('.st-cuerpo');
-      const disponible = cuerpo?.clientHeight || 0;
-      // Al imprimir el medidor queda oculto (y la app puede redibujarse por
-      // el cambio de ancho): sin medidas válidas se conserva la paginación.
-      if (disponible === 0) return;
-      const alturas = [...medidor.querySelectorAll('[data-bloque]')].map(nodo => nodo.offsetHeight);
-      const saltos = bloques.map(bloque => Boolean(bloque.nuevaPagina));
-      const nuevas = paginar(alturas, disponible, saltos);
-      setPaginas(actual => (JSON.stringify(actual) === JSON.stringify(nuevas) ? actual : nuevas));
-    };
-    medir();
-    // Century Gothic puede cargar después: se vuelve a medir.
-    let activo = true;
-    document.fonts?.ready?.then(() => {
-      if (activo) medir();
-    });
-    return () => {
-      activo = false;
-    };
-  });
-
+  const hojas = usePaginacion(medidorRef, bloques);
   const hojasFotos = hojasDeFotos(fotos);
-  // Paginación de la medición anterior: solo índices que siguen existiendo.
-  const hojas = (paginas || [bloques.map((_, index) => index)])
-    .map(indices => indices.filter(index => index < bloques.length))
-    .filter(indices => indices.length > 0);
   const total = hojas.length + hojasFotos.length;
 
   return (
@@ -171,7 +149,7 @@ export const InformeDocumento = forwardRef(function InformeDocumento(
 
       <div className="st-doc" ref={ref}>
         {hojas.map((indices, numeroHoja) => (
-          <Hoja key={`h${numeroHoja}`} borrador={borrador} pie={pie} pagina={numeroHoja + 1} total={total}>
+          <Hoja key={`h${numeroHoja}`} borrador={borrador} marca={marca} pie={pie} pagina={numeroHoja + 1} total={total}>
             {indices.map(index => (
               <div key={bloques[index].id} className="st-bloque">{render(bloques[index])}</div>
             ))}
@@ -183,6 +161,7 @@ export const InformeDocumento = forwardRef(function InformeDocumento(
             fotos={hoja}
             inicio={index * 6 + 1}
             borrador={borrador}
+            marca={marca}
             pie={pie}
             pagina={hojas.length + index + 1}
             total={total}
@@ -191,4 +170,20 @@ export const InformeDocumento = forwardRef(function InformeDocumento(
       </div>
     </>
   );
+});
+
+/**
+ * Informe completo como hojas A4, igual en pantalla y en el PDF. El mismo
+ * componente sirve para la vista previa y para imprimir.
+ *
+ * `formato`: 'actual' (el que se emite) o 'nuevo' (en prueba, ver
+ * domain/formato.js y nuevo/InformeNuevo.jsx), con `revisado`, quién aprobó
+ * el informe, para sus firmas, `tipo` (MPR, MPA…) y `ajustes`, la
+ * configuración del formato (tolerancias y módulos). `marca`: marca de agua
+ * de un informe emitido (PRUEBA).
+ */
+export const InformeDocumento = forwardRef(function InformeDocumento({ formato = 'actual', ...documento }, ref) {
+  return formato === 'nuevo'
+    ? <InformeNuevo ref={ref} {...documento} />
+    : <InformeActual ref={ref} {...documento} />;
 });

@@ -20,6 +20,8 @@ consulta.get('/informes/:tipo/:codigo/revisiones/:revision', controller.getRevis
 consulta.get('/proximos', controller.proximosPlan);
 consulta.get('/proximos/resumen', controller.proximosResumen);
 consulta.get('/proximos/equipos/:codMetrica', controller.proximosEquipo);
+// Configuración del formato nuevo del informe: la usa la vista previa.
+consulta.get('/configuracion/formato', controller.formato);
 
 const router = express.Router();
 
@@ -38,6 +40,7 @@ router.use(soloArea('soporte'));
 
 router.get('/configuracion/aprobadores', controller.aprobadores);
 router.put('/configuracion/aprobadores', controller.guardarAprobadores);
+router.put('/configuracion/formato', controller.guardarFormato);
 
 router.get('/documentos/carpetas', controller.carpetas);
 router.post('/informes/:tipo/:codigo/documentos', express.raw({ type: 'application/pdf', limit: '30mb' }), controller.guardarDocumento);
@@ -48,6 +51,8 @@ router.post('/informes/:tipo/:codigo/cambios', controller.guardarCambios);
 // Cambio de OTST con su motivo (cambia el número del informe).
 router.post('/informes/:tipo/:codigo/otst', controller.cambiarOtst);
 router.post('/informes/:tipo/:codigo/emision', controller.emitir);
+// Entrega al cliente de uno o varios informes emitidos.
+router.post('/entregas', controller.registrarEntrega);
 router.post('/informes/:tipo/:codigo/validacion', controller.enviarValidacion);
 router.post('/informes/:tipo/:codigo/validacion/resolver', controller.resolverValidacion);
 router.post('/informes/:tipo/:codigo/validacion/retirar', controller.retirarValidacion);
@@ -57,6 +62,8 @@ router.post('/informes/:tipo/:codigo/revision/cancelar', controller.cancelarRevi
 router.post('/informes/:tipo/:codigo/reemision', controller.reemitir);
 router.post('/informes/:tipo/:codigo/fotos', controller.agregarFoto);
 router.post('/informes/:tipo/:codigo/fotos/orden', controller.ordenarFotos);
+router.get('/informes/:tipo/:codigo/fotos/campo', controller.fotosCampo);
+router.post('/informes/:tipo/:codigo/fotos/campo', controller.agregarFotosCampo);
 router.put('/informes/:tipo/:codigo/fotos/:fotoId', controller.editarFoto);
 router.post('/informes/:tipo/:codigo/fotos/:fotoId/quitar', controller.quitarFoto);
 

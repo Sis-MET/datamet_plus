@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Plus, RotateCcw } from 'lucide-react';
+import { Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { cn } from '../../../shared/utils/cn';
 import { SuggestInput } from '../../calibration/components/Dropdown';
 import { calcularPruebas, conUnidad, decimalesInstrumento, formatoNumero, rangosInstrumento } from '../domain/calculos';
 import { leerPlataforma } from '../domain/plataforma';
 import { OPCIONES_AJUSTE, filasVisibles } from '../domain/plantillas';
-import { textoOriginal } from '../domain/informe';
-import { CampoInforme, CampoValoracion } from './campos';
+import { fechaHora, textoOriginal } from '../domain/informe';
+import { guardarLista, leerLista } from '../domain/propios';
+import { CampoInforme, CampoValoracion, Control } from './campos';
 import { DiagramaCamion, DiagramaPlataforma } from './documento/diagramas';
 
 /** Celda numérica de una tabla de pruebas o rangos. */
@@ -44,6 +45,30 @@ function RestaurarSeccion({ campos, editor }) {
 
 // ─── Campos sueltos ────────────────────────────────────────────────────────
 
+/**
+ * Firma de quien recibió, tomada en la tableta (ServiceMET). Sale en el
+ * informe mientras el nombre de quien recibió sea el de quien firmó.
+ */
+function FirmaRecibido({ editor }) {
+  const imagen = editor.valores?.dm_firma_recibido;
+  if (!imagen) return null;
+  const firmo = String(editor.valores.dm_firma_nombre ?? '').trim();
+  const nombre = String(editor.estadoCampo('dm_recibido_nombre').valor ?? '').trim();
+  const vigente = Boolean(firmo) && firmo.toLowerCase() === nombre.toLowerCase();
+  const fecha = fechaHora(editor.valores.dm_firmado_en);
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-surface-2/60 p-3 sm:col-span-2">
+      <img src={imagen} alt={`Firma de ${firmo || 'quien recibió'}`} className="h-14 w-40 rounded-lg border border-line bg-white object-contain" />
+      <p className="min-w-0 flex-1 text-[12.5px] leading-snug text-fg-muted">
+        <span className="font-semibold text-fg">{firmo || 'Quien recibió'}</span> firmó en la tableta de ServiceMET{fecha ? ` (${fecha})` : ''}.{' '}
+        {vigente
+          ? 'La firma sale en el informe, en «Recibido por».'
+          : 'El nombre de quien recibió ya no es el de quien firmó: la firma no sale en el informe.'}
+      </p>
+    </div>
+  );
+}
+
 export function SeccionCampos({ seccion, editor }) {
   const anchos = seccion.campos.length === 1 && seccion.campos[0].tipo === 'parrafo';
   return (
@@ -56,6 +81,7 @@ export function SeccionCampos({ seccion, editor }) {
           className={definicion.tipo === 'parrafo' ? 'sm:col-span-2 xl:col-span-3' : undefined}
         />
       ))}
+      {seccion.id === 'dm-resultado' && <FirmaRecibido editor={editor} />}
     </div>
   );
 }
@@ -374,8 +400,83 @@ export function SeccionPruebas({ seccion, editor }) {
   );
 }
 
+// ─── Listas del formato nuevo (ajustes, repuestos, recomendaciones) ────────
+
+/**
+ * Filas editables de una lista del formato nuevo. Se guarda como JSON con
+ * todas las filas; al guardar, el servidor descarta las que no tienen su
+ * dato principal (el ajuste, la descripción o la recomendación).
+ */
+function SeccionLista({ seccion, editor }) {
+  const { campo, definicion } = seccion;
+  const estado = editor.estadoCampo(campo, 'lista');
+  const filas = leerLista(estado.valor);
+  const bloqueado = estado.bloqueado;
+  const cambiar = (nuevas) => editor.cambiar(campo, guardarLista(campo, nuevas));
+  const columnas = definicion.columnas
+    .map(columna => (columna.clave === definicion.principal ? 'minmax(0,2fr)' : 'minmax(0,1fr)'))
+    .concat('auto')
+    .join(' ');
+
+  return (
+    <div className="flex flex-col gap-3">
+      {filas.length === 0 && <p className="text-[13px] text-fg-muted">Sin datos. Agregue una fila si corresponde.</p>}
+      {filas.map((fila, index) => (
+        <div
+          // Las filas no tienen identificador: su posición es su clave.
+          key={index}
+          className="grid items-end gap-x-3 gap-y-2 rounded-xl border border-line p-3 sm:[grid-template-columns:var(--st-columnas)]"
+          style={{ '--st-columnas': columnas }}
+        >
+          {definicion.columnas.map((columna) => {
+            const id = `${seccion.id}-${index}-${columna.clave}`;
+            return (
+              <div key={columna.clave} className="min-w-0">
+                <label htmlFor={id} className="field-label">{columna.label}</label>
+                <Control
+                  id={id}
+                  definicion={{ ...columna, opciones: columna.lista ? (seccion.opciones[columna.lista] || []) : columna.opciones }}
+                  value={fila[columna.clave] ?? null}
+                  onChange={(valor) => cambiar(filas.map((otra, i) => (i === index ? { ...otra, [columna.clave]: valor } : otra)))}
+                  disabled={bloqueado}
+                />
+              </div>
+            );
+          })}
+          {!bloqueado && (
+            <button
+              type="button"
+              onClick={() => cambiar(filas.filter((_, i) => i !== index))}
+              aria-label={`Quitar la fila ${index + 1}`}
+              title="Quitar la fila"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-fg-muted hover:bg-danger/10 hover:text-danger"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      ))}
+      {!bloqueado && filas.length < definicion.max && (
+        <button
+          type="button"
+          onClick={() => cambiar([...filas, {}])}
+          className="inline-flex w-max items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-[12.5px] font-semibold text-fg-muted hover:bg-fg/[0.06] hover:text-fg"
+        >
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Agregar fila
+        </button>
+      )}
+      {seccion.extras.length > 0 && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {seccion.extras.map(definicion => <CampoInforme key={definicion.campo} definicion={definicion} editor={editor} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SeccionEditor({ seccion, editor }) {
   switch (seccion.tipo) {
+    case 'lista': return <SeccionLista seccion={seccion} editor={editor} />;
     case 'rangos': return <SeccionRangos seccion={seccion} editor={editor} />;
     case 'checklist': return <SeccionChecklist seccion={seccion} editor={editor} />;
     case 'pruebas': return <SeccionPruebas seccion={seccion} editor={editor} />;

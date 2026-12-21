@@ -7,6 +7,10 @@ const { CLAVES_TIPO, ESTADOS, TIPOS, numeroInforme } = require('./soporte.tipos'
 const { text } = require('./soporte.validation');
 const { fechaIso, iso } = require('./soporte.columnas');
 const { permisos } = require('./soporte.permisos');
+const { MEDIOS, etapaSql, hayEntregas } = require('./soporte.entregas');
+
+/** Etapas del seguimiento, en orden (ver soporte.entregas.js). */
+const ETAPAS = ['PENDIENTE', 'EN_REVISION', 'DEVUELTO', 'APROBADO', 'EMITIDO', 'ENTREGADO'];
 
 const escapeLike = (value) => String(value).replace(/[\\%_[]/g, (char) => `\\${char}`);
 
@@ -74,10 +78,11 @@ const fromInformes = (tipos, { consulta = false } = {}) => `
 const numeroSql = ({ consulta = false } = {}) => (consulta ? `COALESCE(rv.numero, ${NUMERO_SQL})` : NUMERO_SQL);
 
 /**
- * WHERE de la lista. Con `conTipo` / `conEstado` en false omite ese filtro
- * (para contar cuántos hay de cada tipo y en cada estado).
+ * WHERE de la lista. Con `conTipo` / `conEstado` / `conEtapa` en false omite
+ * ese filtro (para contar cuántos hay de cada tipo, estado y etapa).
+ * `entregas`: si existen las columnas de la entrega (migración 042).
  */
-const buildWhere = (filtros, { conTipo = true, conEstado = true } = {}) => {
+const buildWhere = (filtros, { conTipo = true, conEstado = true, conEtapa = true, entregas = false } = {}) => {
   const where = [];
   const params = [];
   const add = (name, type, value) => params.push({ name, type, value });
@@ -118,6 +123,10 @@ const buildWhere = (filtros, { conTipo = true, conEstado = true } = {}) => {
     add('estado', sql.VarChar(20), filtros.estado);
     where.push(`${ESTADO_SQL} = @estado`);
   }
+  if (conEtapa && filtros.etapa) {
+    add('etapa', sql.VarChar(20), filtros.etapa);
+    where.push(`(${etapaSql({ entregas })}) = @etapa`);
+  }
   // Quien solo consulta ve los informes emitidos (también con una revisión abierta).
   if (filtros.consulta) where.push(`i.estado IN ('EMITIDO', 'EN_REVISION')`);
   if (filtros.validacion) {
@@ -127,10 +136,18 @@ const buildWhere = (filtros, { conTipo = true, conEstado = true } = {}) => {
   return { where: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
 };
 
-/** Página de la lista y conteos por tipo y estado. */
-const buildListQuery = (filtros) => {
-  const { where, params } = buildWhere(filtros);
-  const conteo = buildWhere(filtros, { conTipo: false, conEstado: false });
+/** Columnas de la entrega en la lista (con la migración 042). */
+const ENTREGA_LISTA = `,
+          i.entrega_revision, CONVERT(varchar(10), i.entrega_fecha, 23) AS entrega_fecha, i.entrega_medio, i.entrega_destino`;
+
+/**
+ * Página de la lista y conteos por tipo, estado y etapa. `entregas`: si
+ * existen las columnas de la entrega (migración 042).
+ */
+const buildListQuery = (filtros, { entregas = false } = {}) => {
+  const { where, params } = buildWhere(filtros, { entregas });
+  const conteo = buildWhere(filtros, { conTipo: false, conEstado: false, conEtapa: false, entregas });
+  const etapa = etapaSql({ entregas });
   const offset = (filtros.page - 1) * filtros.pageSize;
   const tiposFila = filtros.tipo ? [filtros.tipo] : CLAVES_TIPO;
   return {
@@ -140,7 +157,8 @@ const buildListQuery = (filtros) => {
           f.cod_metrica, f.tipo_equipo, f.marca, f.modelo, f.serie,
           ${numeroSql(filtros)} AS numero,
           ${ESTADO_SQL} AS estado,
-          i.id AS informe_id, i.revision, i.actualizado_en, i.emitido_en, i.validacion_estado,
+          ${etapa} AS etapa,
+          i.id AS informe_id, i.revision, i.actualizado_en, i.emitido_en, i.validacion_estado${entregas ? ENTREGA_LISTA : ''},
           (SELECT COUNT(*) FROM dbo.ST_INFORMES_FOTOS ft WHERE ft.informe_id = i.id AND ft.quitada_en IS NULL) AS fotos,
           COUNT(*) OVER () AS total
         ${fromInformes(tiposFila, filtros)}
@@ -154,10 +172,10 @@ const buildListQuery = (filtros) => {
     },
     counts: {
       text: `
-        SELECT f.tipo, ${ESTADO_SQL} AS estado, COUNT(*) AS cantidad
+        SELECT f.tipo, ${ESTADO_SQL} AS estado, ${etapa} AS etapa, COUNT(*) AS cantidad
         ${fromInformes(CLAVES_TIPO, filtros)}
         ${conteo.where}
-        GROUP BY f.tipo, ${ESTADO_SQL};`,
+        GROUP BY f.tipo, ${ESTADO_SQL}, ${etapa};`,
       params: conteo.params,
     },
   };
@@ -165,17 +183,23 @@ const buildListQuery = (filtros) => {
 
 /**
  * Página de grupos (OTST o técnico) con cuántos informes tiene cada uno en
- * cada estado y sus fechas; una segunda consulta trae sus clientes, plantas,
- * técnicos y servicios.
+ * cada estado y en cada etapa y sus fechas; una segunda consulta trae sus
+ * clientes, plantas, técnicos y servicios.
+ *
+ * Con una etapa elegida salen los grupos que tienen algún informe en ella,
+ * pero su barra cuenta todos sus informes (el avance de la OTST completa) y
+ * `coinciden` dice cuántos están en esa etapa.
  */
-const buildGroupsQuery = (filtros) => {
-  const { where, params } = buildWhere({ ...filtros, grupo: undefined });
+const buildGroupsQuery = (filtros, { entregas = false } = {}) => {
+  const { where, params } = buildWhere({ ...filtros, grupo: undefined }, { conEtapa: false, entregas });
   const offset = (filtros.page - 1) * filtros.pageSize;
   const clave = CLAVE_GRUPO_SQL[filtros.por];
+  const enEtapa = filtros.etapa ? "SUM(CASE WHEN etapa = @etapa THEN 1 ELSE 0 END)" : 'COUNT(*)';
+  const paramsGrupos = filtros.etapa ? [...params, { name: 'etapa', type: sql.VarChar(20), value: filtros.etapa }] : params;
   const base = `
     WITH base AS (
       SELECT f.tipo, o.otst, f.tecnico_clave, f.cliente, f.planta, f.fecha_servicio,
-        ${clave} AS clave, ${ESTADO_SQL} AS estado
+        ${clave} AS clave, ${ESTADO_SQL} AS estado, ${etapaSql({ entregas })} AS etapa
       ${fromInformes(filtros.tipo ? [filtros.tipo] : CLAVES_TIPO, filtros)}
       ${where}
     )`;
@@ -187,15 +211,18 @@ const buildGroupsQuery = (filtros) => {
           SUM(CASE WHEN estado = 'BORRADOR' THEN 1 ELSE 0 END) AS borradores,
           SUM(CASE WHEN estado = 'EMITIDO' THEN 1 ELSE 0 END) AS emitidos,
           SUM(CASE WHEN estado = 'EN_REVISION' THEN 1 ELSE 0 END) AS en_revision,
+          ${ETAPAS.map(e => `SUM(CASE WHEN etapa = '${e}' THEN 1 ELSE 0 END) AS etapa_${e.toLowerCase()}`).join(',\n          ')},
+          ${enEtapa} AS coinciden,
           MIN(fecha_servicio) AS desde, MAX(fecha_servicio) AS hasta,
           COUNT(DISTINCT otst) AS otsts,
           COUNT(*) OVER () AS total_grupos,
-          SUM(COUNT(*)) OVER () AS total_informes
+          SUM(${enEtapa}) OVER () AS total_informes
         FROM base
-        GROUP BY clave
+        GROUP BY clave${filtros.etapa ? `
+        HAVING ${enEtapa} > 0` : ''}
         ORDER BY ${filtros.por === 'otst' ? 'MAX(fecha_servicio) DESC, clave DESC' : 'clave'}
         OFFSET ${offset} ROWS FETCH NEXT ${filtros.pageSize} ROWS ONLY;`,
-      params,
+      params: paramsGrupos,
     },
     /** Detalle de los grupos de la página (`claves`, de la primera consulta). */
     detalle: (claves) => ({
@@ -220,6 +247,9 @@ const mapGrupo = (row, detalle) => {
     clave: row.clave,
     total: row.total,
     estados: { PENDIENTE: row.pendientes, BORRADOR: row.borradores, EMITIDO: row.emitidos, EN_REVISION: row.en_revision ?? 0 },
+    // Todos los informes del grupo por etapa; `coinciden`, los de la etapa elegida.
+    etapas: Object.fromEntries(ETAPAS.map(etapa => [etapa, Number(row[`etapa_${etapa.toLowerCase()}`]) || 0])),
+    coinciden: row.coinciden ?? row.total,
     desde: fechaIso(row.desde),
     hasta: fechaIso(row.hasta),
     otsts: row.otsts,
@@ -230,18 +260,22 @@ const mapGrupo = (row, detalle) => {
   };
 };
 
-/** Conteos de los chips: cada dimensión respeta el filtro de la otra. */
+/** Conteos de los chips: cada dimensión respeta los filtros de las otras. */
 const mapResumen = (rows, filtros) => {
   const tipos = Object.fromEntries(CLAVES_TIPO.map(tipo => [tipo, 0]));
   const estados = Object.fromEntries(ESTADOS.map(estado => [estado, 0]));
+  const etapas = Object.fromEntries(ETAPAS.map(etapa => [etapa, 0]));
+  const pasa = (row, sin) => ['tipo', 'estado', 'etapa']
+    .every(campo => campo === sin || !filtros[campo] || row[campo] === filtros[campo]);
   let total = 0;
   for (const row of rows) {
     const cantidad = Number(row.cantidad) || 0;
     total += cantidad;
-    if (!filtros.estado || row.estado === filtros.estado) tipos[row.tipo] = (tipos[row.tipo] || 0) + cantidad;
-    if (!filtros.tipo || row.tipo === filtros.tipo) estados[row.estado] = (estados[row.estado] || 0) + cantidad;
+    if (pasa(row, 'tipo')) tipos[row.tipo] = (tipos[row.tipo] || 0) + cantidad;
+    if (pasa(row, 'estado')) estados[row.estado] = (estados[row.estado] || 0) + cantidad;
+    if (row.etapa && pasa(row, 'etapa')) etapas[row.etapa] = (etapas[row.etapa] || 0) + cantidad;
   }
-  return { tipos, estados, total };
+  return { tipos, estados, etapas, total };
 };
 
 const limpio = (value) => (value === null || value === undefined ? null : text(value) || null);
@@ -264,8 +298,16 @@ const mapFila = (row) => ({
     serie: limpio(row.serie),
   },
   estado: row.estado,
+  etapa: row.etapa || 'PENDIENTE',
   validacionEstado: row.validacion_estado || 'BORRADOR',
   revision: row.revision ?? 0,
+  // Entrega al cliente de la revisión vigente (migración 042).
+  entrega: row.entrega_fecha && row.entrega_revision === (row.revision ?? 0) && ['EMITIDO', 'EN_REVISION'].includes(row.estado) ? {
+    fecha: row.entrega_fecha,
+    medio: row.entrega_medio,
+    medioTexto: MEDIOS[row.entrega_medio] || row.entrega_medio,
+    destino: limpio(row.entrega_destino),
+  } : null,
   actualizadoEn: iso(row.actualizado_en),
   emitidoEn: iso(row.emitido_en),
   fotos: row.fotos ?? 0,
@@ -278,10 +320,10 @@ const runQuery = (query, request = getPool().request()) => {
 
 /**
  * Quien solo consulta (Comercial) ve los informes emitidos y no filtra por
- * estado ni por validación: esos filtros se ignoran.
+ * estado, validación ni etapa: esos filtros se ignoran.
  */
 const filtrosDe = (filtros, actor) => (actor?.consulta
-  ? { ...filtros, consulta: true, estado: undefined, validacion: undefined }
+  ? { ...filtros, consulta: true, estado: undefined, validacion: undefined, etapa: undefined }
   : filtros);
 
 /** Para quien consulta, un informe con una revisión en borrador sigue siendo el emitido. */
@@ -290,10 +332,15 @@ const estadosEmitidos = (estados) => ({
   PENDIENTE: 0, BORRADOR: 0, EMITIDO: (estados.EMITIDO || 0) + (estados.EN_REVISION || 0), EN_REVISION: 0,
 });
 
+/** Acciones de la lista: `entregas` (migración 042) y `entregar` (el área). */
+const accionesDe = (actor, entregas) => ({
+  editar: actor.editar, consulta: actor.consulta, entregas, entregar: Boolean(actor.editar && entregas),
+});
+
 const listInformes = async (filtrosPedidos, user) => {
-  const actor = await permisos(user);
+  const [actor, entregas] = await Promise.all([permisos(user), hayEntregas()]);
   const filtros = filtrosDe(filtrosPedidos, actor);
-  const query = buildListQuery(filtros);
+  const query = buildListQuery(filtros, { entregas });
   const [rows, counts] = await Promise.all([runQuery(query.rows), runQuery(query.counts)]);
   const resumen = mapResumen(counts.recordset, filtros);
   return {
@@ -302,16 +349,16 @@ const listInformes = async (filtrosPedidos, user) => {
     page: filtros.page,
     pageSize: filtros.pageSize,
     resumen: actor.consulta ? { ...resumen, estados: estadosEmitidos(resumen.estados) } : resumen,
-    acciones: { editar: actor.editar, consulta: actor.consulta },
+    acciones: accionesDe(actor, entregas),
   };
 };
 
 /** Lista agrupada por OTST o por técnico. */
 const listGrupos = async (filtrosPedidos, user) => {
-  const actor = await permisos(user);
+  const [actor, entregas] = await Promise.all([permisos(user), hayEntregas()]);
   const filtros = filtrosDe(filtrosPedidos, actor);
-  const query = buildGroupsQuery(filtros);
-  const { counts } = buildListQuery({ ...filtros, grupo: undefined });
+  const query = buildGroupsQuery(filtros, { entregas });
+  const { counts } = buildListQuery({ ...filtros, grupo: undefined }, { entregas });
   const [grupos, conteos] = await Promise.all([runQuery(query.grupos), runQuery(counts)]);
   const claves = grupos.recordset.map(row => row.clave);
   const detalle = claves.length ? (await runQuery(query.detalle(claves))).recordset : [];
@@ -325,7 +372,7 @@ const listGrupos = async (filtrosPedidos, user) => {
     page: filtros.page,
     pageSize: filtros.pageSize,
     resumen: actor.consulta ? { ...resumen, estados: estadosEmitidos(resumen.estados) } : resumen,
-    acciones: { editar: actor.editar, consulta: actor.consulta },
+    acciones: accionesDe(actor, entregas),
   };
 };
 
@@ -356,6 +403,7 @@ const getFiltros = async (user) => {
 };
 
 module.exports = {
+  ETAPAS,
   buildGroupsQuery,
   buildListQuery,
   claveTecnico,

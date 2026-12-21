@@ -1,11 +1,12 @@
 /** Fotos de un informe: agregar, describir, quitar (con motivo) y ordenar. */
-const { sql } = require('../config/db');
+const { getPool, sql } = require('../config/db');
 const { MAX_FOTOS, httpError } = require('./soporte.validation');
 const revisiones = require('./soporte.revisiones');
 const { columnasDe, iguales } = require('./soporte.columnas');
 const { exigirEditor } = require('./soporte.permisos');
-const { getInforme, leerFuente } = require('./soporte.detalle');
+const { getInforme, leerFuente, leerInforme } = require('./soporte.detalle');
 const { conInforme, exigirBorradorEditable, registrarHistorial } = require('./soporte.escritura');
+const campo = require('./soporte.campo');
 
 /**
  * Las fotos no tocan la versión del informe (no chocan con la edición de
@@ -56,6 +57,87 @@ const agregarFoto = async (tipo, codigo, body, user) => {
       informeId: informe.id,
       accion: 'FOTO_AGREGADA',
       detalle: etiquetaFoto(vigentes + 1, body.descripcion),
+      revision,
+      actor,
+    });
+  });
+
+  return getInforme(tipo, codigo, user);
+};
+
+/**
+ * Fotos de campo de ServiceMET que todavía no están en el informe (ni
+ * fueron quitadas de él), con la imagen, para elegir cuáles agregar.
+ */
+const fotosCampoPendientes = async (tipo, codigo, user) => {
+  await exigirEditor(user);
+  await leerFuente(tipo, codigo, await columnasDe(tipo));
+  const informe = await leerInforme(tipo, codigo);
+  const nombres = informe
+    ? (await getPool().request().input('id', sql.Int, informe.id).query(`
+      SELECT nombre FROM dbo.ST_INFORMES_FOTOS WHERE informe_id = @id AND nombre LIKE N'servicemet-%';`)).recordset
+      .map(row => row.nombre)
+    : [];
+  const yaEstan = new Set(nombres.map(nombre => campo.deNombre(nombre)?.uuid).filter(Boolean));
+  const fotos = await campo.fotosDeCampo(codigo, getPool().request(), { contenido: true });
+  return {
+    fotos: fotos
+      .filter(foto => !yaEstan.has(foto.uuid))
+      .map(({ contenido, ...foto }) => ({ ...foto, url: `data:${foto.tipo};base64,${Buffer.from(contenido).toString('base64')}` })),
+  };
+};
+
+/**
+ * Agrega al informe fotos de campo que envió ServiceMET (fase C), con la
+ * descripción que elija el área. Cada foto entra una sola vez: si el área
+ * la quitó después, no se vuelve a ofrecer.
+ */
+const agregarFotosCampo = async (tipo, codigo, body, user) => {
+  const actor = await exigirEditor(user);
+  const fuente = await leerFuente(tipo, codigo, await columnasDe(tipo));
+  const pedidas = new Map(body.fotos.map(foto => [foto.uuid, foto.descripcion]));
+
+  await conInforme({ tipo, codigo, fuente, actor }, async ({ informe, newRequest }) => {
+    exigirBorradorEditable(informe);
+    const actuales = await newRequest()
+      .input('id', sql.Int, informe.id)
+      .query(`
+        SELECT orden, nombre, quitada_en FROM dbo.ST_INFORMES_FOTOS WITH (UPDLOCK, HOLDLOCK)
+        WHERE informe_id = @id;`);
+    const vigentes = actuales.recordset.filter(foto => !foto.quitada_en);
+    const yaEstan = new Set(actuales.recordset.map(foto => campo.deNombre(foto.nombre)?.uuid).filter(Boolean));
+    const nuevas = (await campo.fotosDeCampo(codigo, newRequest(), { contenido: true }))
+      .filter(foto => pedidas.has(foto.uuid) && !yaEstan.has(foto.uuid));
+    if (nuevas.length === 0) throw httpError(409, 'Esas fotos de campo ya están en el informe. Actualice la página.');
+    const libres = MAX_FOTOS - vigentes.length;
+    if (nuevas.length > libres) {
+      throw httpError(400, libres > 0
+        ? `El informe admite hasta ${MAX_FOTOS} fotos: elija como máximo ${libres}.`
+        : `El informe ya tiene ${MAX_FOTOS} fotos. Quite alguna para agregar fotos de campo.`);
+    }
+    const ultimo = Math.max(0, ...vigentes.map(foto => foto.orden));
+    for (const [index, foto] of nuevas.entries()) {
+      await newRequest()
+        .input('id', sql.Int, informe.id)
+        .input('orden', sql.Int, ultimo + index + 1)
+        .input('descripcion', sql.NVarChar(300), pedidas.get(foto.uuid) ?? foto.descripcion)
+        .input('nombre', sql.NVarChar(255), campo.nombreFotoCampo(foto))
+        .input('tipo', sql.NVarChar(50), foto.tipo)
+        .input('contenido', sql.VarBinary(sql.MAX), foto.contenido)
+        .input('usuario', sql.NVarChar(50), actor.usuario)
+        .query(`
+          INSERT INTO dbo.ST_INFORMES_FOTOS (informe_id, orden, descripcion, nombre, tipo, contenido, subido_por)
+          VALUES (@id, @orden, @descripcion, @nombre, @tipo, @contenido, @usuario);`);
+    }
+    const revision = await revisionTrasCambio(newRequest, informe, actor);
+    const primera = vigentes.length + 1;
+    const ultima = vigentes.length + nuevas.length;
+    await registrarHistorial(newRequest, {
+      informeId: informe.id,
+      accion: 'FOTO_AGREGADA',
+      detalle: nuevas.length === 1
+        ? `${etiquetaFoto(primera, pedidas.get(nuevas[0].uuid) ?? nuevas[0].descripcion)} (de ServiceMET)`
+        : `Fotos ${primera} a ${ultima}, de ServiceMET`,
       revision,
       actor,
     });
@@ -177,4 +259,4 @@ const ordenarFotos = async (tipo, codigo, body, user) => {
   return getInforme(tipo, codigo, user);
 };
 
-module.exports = { agregarFoto, editarFoto, ordenarFotos, quitarFoto };
+module.exports = { agregarFoto, agregarFotosCampo, editarFoto, fotosCampoPendientes, ordenarFotos, quitarFoto };

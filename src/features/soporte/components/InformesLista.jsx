@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import {
-  AlertCircle, Camera, ChevronDown, ChevronLeft, ChevronRight, FileText, Hash, Info, List, Search, SlidersHorizontal, UserRound, X,
+  AlertCircle, Camera, ChevronDown, ChevronLeft, ChevronRight, FileText, Hash, Info, List, Search, Send, SlidersHorizontal, UserRound, X,
 } from 'lucide-react';
 import { Button } from '../../../shared/components/ui/Button';
 import { cn } from '../../../shared/utils/cn';
 import { Dropdown } from '../../calibration/components/Dropdown';
-import { EmptyState, FieldLabel, Segmented, ToneBadge } from '../../calibration/components/primitives';
+import { EmptyState, FieldLabel, Segmented } from '../../calibration/components/primitives';
+import { PasosCertificado, ProgresoCertificados, ProgresoSeca } from '../../calibration/components/seguimiento/Seguimiento';
+import { EntregaModal } from '../../calibration/components/seguimiento/EntregaModal';
+import { ETAPAS, cuentaDe } from '../../calibration/domain/seguimiento';
 import { useResource } from '../../system/hooks/useResource';
 import { soporteApi } from '../api/soporte';
-import { ESTADOS_INFORME, ESTADOS_VALIDACION, formatoFecha } from '../domain/informe';
+import { ESTADOS_VALIDACION, formatoFecha } from '../domain/informe';
 import { TIPOS_SERVICIO, tipoServicio } from '../domain/plantillas';
+import {
+  TEXTOS_SOPORTE, cuerpoEntrega, detalleInforme, informesPorEntregar, paraEntrega, pasosDeInforme,
+} from '../domain/seguimiento';
 
 const PAGE_SIZE = 25;
 const GRUPOS_POR_PAGINA = 20;
@@ -119,6 +125,7 @@ const ETIQUETA_FILTRO = {
   hasta: (v) => `Hasta ${formatoFecha(v)}`,
 };
 
+/** Búsqueda, tipo, filtros avanzados y agrupación. La etapa se elige en la barra de seguimiento. */
 function Filtros({ filtros, opciones, resumen, total, agrupar, onAgrupar, onChange, onClear, consulta = false }) {
   const [abierto, setAbierto] = useState(false);
   const [reinicio, setReinicio] = useState(0);
@@ -176,27 +183,6 @@ function Filtros({ filtros, opciones, resumen, total, agrupar, onAgrupar, onChan
       {abierto && <PanelFiltros id={panelId} filtros={filtros} opciones={opciones} onChange={onChange} consulta={consulta} />}
 
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
-        {/* Quien solo consulta ve únicamente los emitidos: no filtra por estado. */}
-        {!consulta && <div role="group" aria-label="Filtrar por estado" className="flex flex-wrap gap-1.5">
-          {Object.entries(ESTADOS_INFORME).map(([value, estado]) => {
-            const conteo = resumen?.estados?.[value] ?? 0;
-            return (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={filtros.estado === value}
-                onClick={() => onChange({ estado: filtros.estado === value ? '' : value })}
-                disabled={!conteo && filtros.estado !== value}
-                title={estado.descripcion}
-                className={cn('cal-filter-chip', `cal-tone-${estado.tone}`)}
-              >
-                <span className="cal-dot" aria-hidden="true" />
-                {estado.label}
-                <strong>{conteo}</strong>
-              </button>
-            );
-          })}
-        </div>}
         {hayFiltros(filtros) && (
           <button
             type="button"
@@ -223,20 +209,11 @@ function Filtros({ filtros, opciones, resumen, total, agrupar, onAgrupar, onChan
 
 // ─── Filas de informes ─────────────────────────────────────────────────────
 
-function Estado({ informe }) {
-  const estado = ESTADOS_INFORME[informe.estado] || ESTADOS_INFORME.PENDIENTE;
+/** Pasos del informe (enviado a validación, aprobado, emitido, entregado) y lo que falta. */
+function Estado({ informe, entregas }) {
   return (
-    <span className="flex flex-col items-end gap-1">
-      <ToneBadge tone={estado.tone}>{estado.label}</ToneBadge>
-      {informe.estado !== 'EMITIDO' && informe.validacionEstado && informe.validacionEstado !== 'BORRADOR' && (
-        <ToneBadge tone={ESTADOS_VALIDACION[informe.validacionEstado].tone}>{ESTADOS_VALIDACION[informe.validacionEstado].label}</ToneBadge>
-      )}
-      {informe.estado === 'EMITIDO' && informe.revision > 0 && (
-        <span className="text-[11.5px] text-fg-subtle">Rev. {informe.revision}</span>
-      )}
-      {informe.estado === 'EN_REVISION' && (
-        <span className="text-[11.5px] text-fg-subtle">Rev. {informe.revision + 1} en borrador</span>
-      )}
+    <span className="flex justify-end text-left">
+      <PasosCertificado servicio={pasosDeInforme(informe)} entregas={entregas} textos={TEXTOS_SOPORTE} detalle={detalleInforme(informe)} />
     </span>
   );
 }
@@ -253,7 +230,7 @@ function Numero({ informe }) {
   );
 }
 
-function Fila({ informe, onOpen, ocultar }) {
+function Fila({ informe, onOpen, ocultar, entregas }) {
   return (
     <tr
       tabIndex={0}
@@ -289,12 +266,12 @@ function Fila({ informe, onOpen, ocultar }) {
           )}
         </td>
       )}
-      <td className="px-4 py-3 text-right"><Estado informe={informe} /></td>
+      <td className="px-4 py-3 text-right"><Estado informe={informe} entregas={entregas} /></td>
     </tr>
   );
 }
 
-function Tarjeta({ informe, onOpen, ocultar }) {
+function Tarjeta({ informe, onOpen, ocultar, entregas }) {
   return (
     <li>
       <button
@@ -304,7 +281,7 @@ function Tarjeta({ informe, onOpen, ocultar }) {
       >
         <span className="flex items-start justify-between gap-3">
           <Numero informe={informe} />
-          <Estado informe={informe} />
+          <Estado informe={informe} entregas={entregas} />
         </span>
         {!ocultar.cliente && (
           <span className="text-[13px] font-medium text-fg">{[informe.cliente, informe.planta].filter(Boolean).join(' · ') || '—'}</span>
@@ -319,7 +296,7 @@ function Tarjeta({ informe, onOpen, ocultar }) {
 }
 
 /** Informes como tabla en escritorio y tarjetas en el teléfono. */
-function TablaInformes({ items, onOpen, ocultar = {}, loading = false, caption }) {
+function TablaInformes({ items, onOpen, ocultar = {}, loading = false, caption, entregas = false }) {
   return (
     <div className={cn('transition-opacity', loading && 'opacity-60')}>
       <table className="hidden w-full text-left md:table">
@@ -331,15 +308,15 @@ function TablaInformes({ items, onOpen, ocultar = {}, loading = false, caption }
             {!ocultar.cliente && <th scope="col" className="px-3 py-2.5 font-medium">Cliente y planta</th>}
             <th scope="col" className="px-3 py-2.5 font-medium">Instrumento</th>
             {!ocultar.tecnico && <th scope="col" className="px-3 py-2.5 font-medium">Técnico</th>}
-            <th scope="col" className="px-4 py-2.5 text-right font-medium">Estado</th>
+            <th scope="col" className="px-4 py-2.5 text-right font-medium">Seguimiento</th>
           </tr>
         </thead>
         <tbody className="stagger-in divide-y divide-line">
-          {items.map(informe => <Fila key={`${informe.tipo}:${informe.codigo}`} informe={informe} onOpen={onOpen} ocultar={ocultar} />)}
+          {items.map(informe => <Fila key={`${informe.tipo}:${informe.codigo}`} informe={informe} onOpen={onOpen} ocultar={ocultar} entregas={entregas} />)}
         </tbody>
       </table>
       <ul className="stagger-in divide-y divide-line md:hidden">
-        {items.map(informe => <Tarjeta key={`${informe.tipo}:${informe.codigo}`} informe={informe} onOpen={onOpen} ocultar={ocultar} />)}
+        {items.map(informe => <Tarjeta key={`${informe.tipo}:${informe.codigo}`} informe={informe} onOpen={onOpen} ocultar={ocultar} entregas={entregas} />)}
       </ul>
     </div>
   );
@@ -367,34 +344,8 @@ function Paginas({ page, total, pageSize, loading, onPage, etiqueta, className }
 
 // ─── Grupos ────────────────────────────────────────────────────────────────
 
-/** Avance del grupo: emitidos, borradores y pendientes en una barra. */
-function BarraEstados({ estados, total }) {
-  const partes = [
-    ['EMITIDO', 'bg-success'],
-    ['EN_REVISION', 'bg-info'],
-    ['BORRADOR', 'bg-warning'],
-    ['PENDIENTE', 'bg-fg/15'],
-  ];
-  const detalle = partes
-    .filter(([clave]) => estados[clave] > 0)
-    .map(([clave]) => (clave === 'EN_REVISION'
-      ? `${estados[clave]} en revisión`
-      : `${estados[clave]} ${ESTADOS_INFORME[clave].label.toLowerCase()}${estados[clave] === 1 ? '' : 's'}`))
-    .join(', ');
-  return (
-    <span className="flex flex-col items-end gap-1" title={detalle}>
-      <span className="flex h-1.5 w-24 overflow-hidden rounded-full bg-fg/[0.06]" aria-hidden="true">
-        {partes.map(([clave, color]) => (
-          estados[clave] > 0 && <span key={clave} className={color} style={{ width: `${(estados[clave] / total) * 100}%` }} />
-        ))}
-      </span>
-      <span className="text-[11.5px] tabular-nums text-fg-muted">
-        <span className="sr-only">{detalle}. </span>
-        <span aria-hidden="true">{(estados.EMITIDO || 0) + (estados.EN_REVISION || 0)} de {total} emitidos</span>
-      </span>
-    </span>
-  );
-}
+/** «3 en emitido»: cuántos informes del grupo están en la etapa elegida. */
+const textoCoinciden = (grupo, etapa) => `${grupo.coinciden} en «${ETAPAS[etapa].label.toLowerCase()}»`;
 
 const fechas = (grupo) => {
   if (!grupo.desde) return null;
@@ -436,8 +387,13 @@ function EncabezadoGrupo({ grupo, por }) {
   );
 }
 
-/** Informes de un grupo abierto; se cargan al abrirlo. */
-function ContenidoGrupo({ grupo, por, filtros, onOpen }) {
+/**
+ * Informes de un grupo abierto; se cargan al abrirlo. Los emitidos sin
+ * entrega registrada se pueden entregar juntos (`onCambio` actualiza los
+ * conteos de la lista).
+ */
+function ContenidoGrupo({ grupo, por, filtros, onOpen, onCambio }) {
+  const [entregando, setEntregando] = useState(false);
   const [page, setPage] = useState(1);
   const load = useCallback(() => soporteApi.informes({
     ...activos(filtros),
@@ -472,14 +428,26 @@ function ContenidoGrupo({ grupo, por, filtros, onOpen }) {
   if (data.items.length === 0) {
     return <p className="px-4 py-3 text-[13px] text-fg-muted">Ningún informe de este grupo coincide con los filtros.</p>;
   }
+  const porEntregar = data.acciones?.entregar ? informesPorEntregar(data.items) : [];
   return (
     <>
+      {porEntregar.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-surface-2/40 px-4 py-2.5 text-[12.5px]">
+          <Send className="h-3.5 w-3.5 flex-none text-fg-subtle" aria-hidden="true" />
+          <span className="min-w-0 flex-1 text-fg-muted">
+            <strong className="font-semibold text-fg">{plural(porEntregar.length, ['informe emitido', 'informes emitidos'])}</strong>
+            {' '}sin entrega registrada al cliente
+          </span>
+          <Button size="sm" variant="secondary" onClick={() => setEntregando(true)}>Registrar entrega</Button>
+        </div>
+      )}
       <TablaInformes
         items={data.items}
         onOpen={onOpen}
         loading={loading}
         ocultar={{ cliente: por === 'otst', tecnico: por === 'tecnico' }}
         caption={`Informes de ${grupo.clave}`}
+        entregas={Boolean(data.acciones?.entregas)}
       />
       <Paginas
         page={page}
@@ -489,11 +457,25 @@ function ContenidoGrupo({ grupo, por, filtros, onOpen }) {
         onPage={setPage}
         className="border-t border-line px-4 py-2.5"
       />
+      {entregando && (
+        <EntregaModal
+          titulo={`${por === 'otst' ? 'OTST' : 'Técnico'} ${grupo.clave || '(sin dato)'}`}
+          certificados={porEntregar.map(paraEntrega)}
+          textos={TEXTOS_SOPORTE}
+          registrar={body => soporteApi.registrarEntrega(cuerpoEntrega(body))}
+          onClose={() => setEntregando(false)}
+          onDone={() => {
+            reload();
+            onCambio?.();
+          }}
+        />
+      )}
     </>
   );
 }
 
-function Grupo({ grupo, por, filtros, abierto, onToggle, onOpen, consulta = false }) {
+function Grupo({ grupo, por, filtros, abierto, onToggle, onOpen, onCambio, entregas = false, consulta = false }) {
+  const cuenta = cuentaDe(grupo.etapas);
   const contenidoId = useId();
   return (
     <section className="card overflow-hidden shadow-card">
@@ -513,15 +495,16 @@ function Grupo({ grupo, por, filtros, abierto, onToggle, onOpen, consulta = fals
             aria-hidden="true"
           />
           <EncabezadoGrupo grupo={grupo} por={por} />
-          <span className="hidden flex-none text-[12.5px] font-medium tabular-nums text-fg-muted sm:block">
+          <span className="hidden flex-none text-right text-[12.5px] font-medium tabular-nums text-fg-muted sm:block">
             {plural(grupo.total, ['informe', 'informes'])}
+            {filtros.etapa && <span className="block text-[11.5px] font-normal text-fg-subtle">{textoCoinciden(grupo, filtros.etapa)}</span>}
           </span>
-          {!consulta && <BarraEstados estados={grupo.estados} total={grupo.total} />}
+          {!consulta && grupo.etapas && <ProgresoSeca cuenta={cuenta} entregas={entregas} className="w-36 flex-none sm:w-44" />}
         </button>
       </h3>
       {abierto && (
         <div id={contenidoId} className="border-t border-line">
-          <ContenidoGrupo grupo={grupo} por={por} filtros={filtros} onOpen={onOpen} />
+          <ContenidoGrupo grupo={grupo} por={por} filtros={filtros} onOpen={onOpen} onCambio={onCambio} />
         </div>
       )}
     </section>
@@ -580,6 +563,9 @@ export function InformesLista({ filtros, page, agrupar, abiertos, onFiltros, onP
 
   const grupos = data?.grupos || [];
   const items = data?.items || [];
+  // La barra de seguimiento se mantiene al cambiar de agrupación (mismos conteos).
+  const etapas = cargado?.resumen?.etapas;
+  const entregas = Boolean(cargado?.acciones?.entregas);
   const vacio = data && (agrupado ? grupos.length === 0 : items.length === 0);
   const algunoAbierto = grupos.some(grupo => abiertos.has(claveGrupo(grupo)));
   const total = !data ? null : agrupado
@@ -598,6 +584,16 @@ export function InformesLista({ filtros, page, agrupar, abiertos, onFiltros, onP
             descargarlos; si alguno necesita una corrección, pídala al área.
           </span>
         </p>
+      )}
+
+      {!consulta && etapas && (
+        <ProgresoCertificados
+          cuenta={cuentaDe(etapas)}
+          etapa={filtros.etapa}
+          onEtapa={etapa => onFiltros({ etapa })}
+          entregas={entregas}
+          textos={TEXTOS_SOPORTE}
+        />
       )}
 
       <Filtros
@@ -663,6 +659,8 @@ export function InformesLista({ filtros, page, agrupar, abiertos, onFiltros, onP
                 abierto={abiertos.has(claveGrupo(grupo))}
                 onToggle={() => alternar(grupo)}
                 onOpen={onOpen}
+                onCambio={reload}
+                entregas={entregas}
                 consulta={consulta}
               />
             ))}
@@ -672,7 +670,8 @@ export function InformesLista({ filtros, page, agrupar, abiertos, onFiltros, onP
 
       {!agrupado && items.length > 0 && (
         <div className="card overflow-hidden shadow-card">
-          <TablaInformes items={items} onOpen={onOpen} loading={loading} caption="Informes de soporte, del servicio más reciente al más antiguo" />
+          <TablaInformes items={items} onOpen={onOpen} loading={loading} entregas={entregas}
+            caption="Informes de soporte, del servicio más reciente al más antiguo" />
         </div>
       )}
 

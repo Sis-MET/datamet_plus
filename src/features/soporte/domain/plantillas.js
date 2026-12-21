@@ -151,6 +151,11 @@ const PRUEBAS_RVD = {
   estabilidad: 'carga_retorno_cero',
 };
 
+/**
+ * Bloque de pruebas. `momento` dice si son las de antes del servicio, las de
+ * después o las únicas del informe: el resumen de pruebas del formato nuevo
+ * las pone en esa columna.
+ */
 const pruebas = (id, titulo, esquema, extra = {}) => ({
   tipo: 'pruebas', id, titulo, esquema, division: 'd', ...extra,
 });
@@ -245,7 +250,7 @@ const MPR = {
     rangos(3),
     ALCANCE_REGULAR,
     LEYENDA,
-    pruebas('pruebas-inicial', 'Pruebas Metrológicas Iniciales:', pruebasEstandar('inicial'), { nuevaPagina: true }),
+    pruebas('pruebas-inicial', 'Pruebas Metrológicas Iniciales:', pruebasEstandar('inicial'), { nuevaPagina: true, momento: 'antes' }),
     ENTORNO_REGULAR,
     checklist('terminal', 'Terminal de Pesaje:', [
       item('Carcasa terminal de peso:', 'carcasa'),
@@ -277,7 +282,7 @@ const MPR = {
       item('Estado General de la celda de carga:', 'celda_carga'),
       item('Estado de borneas:', 'estado_borneas'),
     ]),
-    pruebas('pruebas-final', 'Pruebas Metrológicas Finales:', pruebasEstandar('final')),
+    pruebas('pruebas-final', 'Pruebas Metrológicas Finales:', pruebasEstandar('final'), { momento: 'despues' }),
     observaciones(),
     // ServiceMET registra la conclusión del técnico desde 2026: el bloque
     // sale solo si tiene texto.
@@ -292,6 +297,40 @@ const MPR = {
 };
 
 const PRUEBAS_AVANZADO = pruebasEstandar('final', { filasExc: 6, filasLin: 12 });
+const PRUEBAS_AVANZADO_INICIAL = pruebasEstandar('inicial', { filasExc: 6, filasLin: 12 });
+
+/**
+ * Pruebas iniciales del preventivo avanzado: ServiceMET las registra, pero la
+ * plantilla IMPA no las imprime. Se editan en su propia sección y solo las
+ * imprime el formato nuevo (ver formato.js), si tienen lecturas.
+ */
+const PRUEBAS_INICIALES_AVANZADO = {
+  tipo: 'soloEditor',
+  id: 'pruebas-inicial',
+  momento: 'antes',
+  esquema: PRUEBAS_AVANZADO_INICIAL,
+  division: 'e',
+  editor: { tipo: 'pruebas', titulo: 'Pruebas metrológicas iniciales', esquema: PRUEBAS_AVANZADO_INICIAL, division: 'e' },
+  formatoNuevo: [
+    {
+      tipo: 'excentricidadAvanzado',
+      id: 'excentricidad-inicial',
+      titulo: 'Pruebas Metrológicas Iniciales de Excentricidad',
+      esquema: PRUEBAS_AVANZADO_INICIAL,
+      division: 'e',
+      siHayDatos: true,
+    },
+    { tipo: 'repetibilidadAvanzado', id: 'repetibilidad-inicial', titulo: 'Pruebas Metrológicas Iniciales de Repetibilidad', esquema: PRUEBAS_AVANZADO_INICIAL, division: 'e', siHayDatos: true },
+    { tipo: 'linealidadAvanzado', id: 'linealidad-inicial', titulo: 'Pruebas Metrológicas Iniciales de Linealidad', esquema: PRUEBAS_AVANZADO_INICIAL, division: 'e', siHayDatos: true },
+    {
+      tipo: 'retornoEstabilidad',
+      id: 'retorno-inicial',
+      titulo: 'Pruebas Metrológicas Iniciales de Retorno a Cero y Estabilidad',
+      esquema: PRUEBAS_AVANZADO_INICIAL,
+      siHayDatos: true,
+    },
+  ],
+};
 
 const MPA = {
   titulo: 'Mantenimiento Preventivo Avanzado',
@@ -353,17 +392,44 @@ const MPA = {
     checklist('verificacion', 'Verificación', [
       item('Balanza apta para Verificación Dentro tolerancias NB23001', 'balanza_apta'),
     ]),
+    PRUEBAS_INICIALES_AVANZADO,
     {
       tipo: 'excentricidadAvanzado',
       id: 'excentricidad',
       titulo: 'Pruebas Metrológicas de Excentricidad',
+      tituloNuevo: 'Pruebas Metrológicas Finales de Excentricidad',
+      momento: 'despues',
       esquema: PRUEBAS_AVANZADO,
       division: 'e',
       editor: { tipo: 'pruebas', titulo: 'Pruebas metrológicas finales', esquema: PRUEBAS_AVANZADO, division: 'e' },
     },
-    { tipo: 'repetibilidadAvanzado', id: 'repetibilidad', titulo: 'Pruebas Metrológicas de Repetibilidad', esquema: PRUEBAS_AVANZADO, division: 'e', editor: null },
-    { tipo: 'linealidadAvanzado', id: 'linealidad', titulo: 'Pruebas Metrológicas de Linealidad', esquema: PRUEBAS_AVANZADO, division: 'e', editor: null, nuevaPagina: true },
-    { tipo: 'retornoEstabilidad', id: 'retorno', esquema: PRUEBAS_AVANZADO, editor: null },
+    {
+      tipo: 'repetibilidadAvanzado',
+      id: 'repetibilidad',
+      titulo: 'Pruebas Metrológicas de Repetibilidad',
+      tituloNuevo: 'Pruebas Metrológicas Finales de Repetibilidad',
+      esquema: PRUEBAS_AVANZADO,
+      division: 'e',
+      editor: null,
+    },
+    {
+      tipo: 'linealidadAvanzado',
+      id: 'linealidad',
+      titulo: 'Pruebas Metrológicas de Linealidad',
+      tituloNuevo: 'Pruebas Metrológicas Finales de Linealidad',
+      esquema: PRUEBAS_AVANZADO,
+      division: 'e',
+      editor: null,
+      nuevaPagina: true,
+    },
+    {
+      tipo: 'retornoEstabilidad',
+      id: 'retorno',
+      // Con las pruebas iniciales en el formato nuevo, cada cuadro lleva su título.
+      tituloNuevo: 'Pruebas Metrológicas Finales de Retorno a Cero y Estabilidad',
+      esquema: PRUEBAS_AVANZADO,
+      editor: null,
+    },
     observaciones(),
     adicionales(),
     conclusion('fisico', 'operacional', 'metrologico'),
@@ -382,7 +448,7 @@ const MCR = {
     texto('reporte', 'Reporte de Falla', 'reporte'),
     texto('evaluacion', 'Evaluación y Análisis Técnico de Fallas', 'evaluacion'),
     texto('trabajo', 'Trabajo Realizado', 'trabajo_realizado', { nuevaPagina: true }),
-    pruebas('pruebas-final', 'Pruebas Metrológicas:', pruebasEstandar('final')),
+    pruebas('pruebas-final', 'Pruebas Metrológicas:', pruebasEstandar('final'), { momento: 'despues' }),
     observaciones(),
     adicionales(),
     conclusion('fisico', 'operacional', 'metrologico'),
@@ -424,7 +490,7 @@ const INT = {
     ]),
     pruebas('pruebas-inicial', 'Pruebas Metrológicas:', pruebasEstandar('inicial', {
       estabilidad: 'retorno_cero_inicial_estabilidad',
-    }), { nuevaPagina: true }),
+    }), { nuevaPagina: true, momento: 'unico' }),
     observaciones(),
     adicionales(),
     conclusion('estado_fisico', 'estado_operacional', 'estado_metrologico'),
@@ -440,8 +506,8 @@ const IBM = {
     INSTRUMENTO,
     rangos(3),
     LEYENDA,
-    pruebas('pruebas-inicial', 'Pruebas Metrológicas Iniciales:', pruebasIbm('inicial')),
-    pruebas('pruebas-final', 'Pruebas Metrológicas Finales:', pruebasIbm('final'), { nuevaPagina: true }),
+    pruebas('pruebas-inicial', 'Pruebas Metrológicas Iniciales:', pruebasIbm('inicial'), { momento: 'antes' }),
+    pruebas('pruebas-final', 'Pruebas Metrológicas Finales:', pruebasIbm('final'), { nuevaPagina: true, momento: 'despues' }),
     observaciones(),
     adicionales(),
     conclusion('fisico', 'operacional', 'metrologico'),
@@ -463,7 +529,7 @@ const VFI = {
       item('Limpieza del puente de pesaje', 'limpieza_puente'),
       item('Limpieza debajo del puente', 'limpieza_debajo_puente'),
     ]),
-    pruebas('pruebas-inicial', 'Pruebas Metrológicas:', pruebasEstandar('inicial'), { nuevaPagina: true }),
+    pruebas('pruebas-inicial', 'Pruebas Metrológicas:', pruebasEstandar('inicial'), { nuevaPagina: true, momento: 'unico' }),
     {
       tipo: 'conclusion',
       id: 'evaluacion-pruebas',
@@ -490,7 +556,7 @@ const RVD = {
     rangos(3),
     ALCANCE_REGULAR,
     LEYENDA,
-    pruebas('pruebas', 'Pruebas Metrológicas:', PRUEBAS_RVD, { nuevaPagina: true }),
+    pruebas('pruebas', 'Pruebas Metrológicas:', PRUEBAS_RVD, { nuevaPagina: true, momento: 'unico' }),
     {
       tipo: 'checklist3',
       id: 'entorno',

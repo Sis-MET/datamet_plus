@@ -5,8 +5,11 @@
  */
 import { NOMBRE_LADO, lecturasCamion, posicionIndicador, posicionesPlataforma } from '../../domain/plataforma';
 
-const AZUL = '#1F4E79';
-const VERDE = '#3B7C21';
+/** Posiciones e indicador: los colores del formato actual y los del nuevo. */
+const PALETAS = {
+  excel: { posicion: '#1F4E79', indicador: '#3B7C21', texto: '#000', suave: '#333' },
+  sobria: { posicion: '#22272E', indicador: '#5B6470', texto: '#1C1F23', suave: '#5B6470' },
+};
 const BORDE = '#8A949E';
 const FONDO = '#F2F4F6';
 const IDA = '#0F9F93';
@@ -40,7 +43,8 @@ function Forma({ forma, lado }) {
  * Plataforma con sus posiciones numeradas y el indicador, y al lado la
  * forma, la cantidad de posiciones y dónde está el indicador.
  */
-export function DiagramaPlataforma({ plataforma }) {
+export function DiagramaPlataforma({ plataforma, paleta = 'excel' }) {
+  const colores = PALETAS[paleta] || PALETAS.excel;
   const lado = 120;
   const posiciones = posicionesPlataforma(plataforma.forma, plataforma.puntos);
   const indicador = plataforma.indicador ? posicionIndicador(plataforma.forma, plataforma.indicador) : null;
@@ -50,25 +54,25 @@ export function DiagramaPlataforma({ plataforma }) {
       <Forma forma={plataforma.forma} lado={lado} />
       {posiciones.map(([x, y], index) => (
         <g key={index}>
-          <circle cx={x * lado} cy={y * lado} r={radio} fill={AZUL} />
+          <circle cx={x * lado} cy={y * lado} r={radio} fill={colores.posicion} />
           <text x={x * lado} y={y * lado} dy="0.36em" textAnchor="middle" fontSize="10" fontWeight="700" fill="#fff">{index + 1}</text>
         </g>
       ))}
       {indicador && (
         <g>
-          <rect x={indicador[0] * lado - 13} y={indicador[1] * lado - 6} width={26} height={12} rx={2.5} fill={VERDE} />
+          <rect x={indicador[0] * lado - 13} y={indicador[1] * lado - 6} width={26} height={12} rx={2.5} fill={colores.indicador} />
           <text x={indicador[0] * lado} y={indicador[1] * lado} dy="0.35em" textAnchor="middle" fontSize="7" fontWeight="700" fill="#fff">IND</text>
         </g>
       )}
       {/* En dos líneas: «Plataforma rectangular» o «Indicador a la izquierda»
           en una sola no caben en los 106 de ancho que quedan y se cortaban. */}
-      <text x={126} y={plataforma.indicador ? 32 : 42} fontSize="11.5" fontWeight="700" fill="#000">
+      <text x={126} y={plataforma.indicador ? 32 : 42} fontSize="11.5" fontWeight="700" fill={colores.texto}>
         <tspan x={126}>Plataforma</tspan>
         <tspan x={126} dy="14">{NOMBRE_FORMA[plataforma.forma].replace(/^Plataforma /, '')}</tspan>
       </text>
-      <text x={126} y={plataforma.indicador ? 64 : 74} fontSize="10.5" fill="#333">{plataforma.puntos} posiciones</text>
+      <text x={126} y={plataforma.indicador ? 64 : 74} fontSize="10.5" fill={colores.suave}>{plataforma.puntos} posiciones</text>
       {plataforma.indicador && (
-        <text x={126} y={80} fontSize="10.5" fill="#333">
+        <text x={126} y={80} fontSize="10.5" fill={colores.suave}>
           <tspan x={126}>Indicador</tspan>
           <tspan x={126} dy="13">{NOMBRE_LADO[plataforma.indicador]}</tspan>
         </text>

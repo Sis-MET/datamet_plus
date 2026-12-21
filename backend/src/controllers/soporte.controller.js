@@ -2,7 +2,9 @@ const informes = require('../services/soporte.informes');
 const proximos = require('../services/soporte.proximos');
 const documentos = require('../services/soporte.documentos');
 const aprobadores = require('../services/soporte.aprobadores');
+const formato = require('../services/soporte.formato');
 const tiempos = require('../services/soporte.tiempos');
+const entregas = require('../services/soporte.entregas');
 const { leerClave, leerEquipo, leerRevision, parse } = require('../services/soporte.validation');
 const { recordFailure } = require('../services/system.failures');
 
@@ -27,6 +29,7 @@ const handle = (action, status = 200) => async (req, res, next) => {
     const faltante = /Invalid column name 'numero'|CK_ST_INFORMES_HISTORIAL_ACCION/i.test(error.message || '') ? '015 (cambio de OTST)'
       : /Invalid object name 'dbo\.ST_APROBADORES/i.test(error.message || '') ? '013 (aprobadores de soporte)'
       : /Invalid object name 'dbo\.ST_INFORMES_DOCUMENTOS/i.test(error.message || '') ? '012 (archivo PDF de soporte)'
+      : /Invalid column name '(entrega_|entregado_)|CK_ST_INFORMES_ENTREGA/i.test(error.message || '') ? '042 (entrega de informes)'
       : /Invalid column name 'validacion_/i.test(error.message || '') ? '011 (validación de informes)'
       : /Invalid object name 'dbo\.ST_(PROXIMOS|AVISOS)_/i.test(error.message || '') ? '009 (próximos servicios)'
       : /Invalid (object|column) name '(dbo\.ST_INFORMES_REVISIONES|revision_motivo|revision_abierta_)/i.test(error.message || '') ? '010 (reemisión de informes)'
@@ -48,6 +51,8 @@ module.exports = {
   permisos: handle(req => informes.permisos(req.user)),
   aprobadores: handle(req => aprobadores.obtener(req.user)),
   guardarAprobadores: handle(req => aprobadores.guardar(parse('aprobadores', req.body), req.user)),
+  formato: handle(req => formato.obtener(req.user)),
+  guardarFormato: handle(req => formato.guardar(req.body, req.user)),
   carpetas: handle(req => documentos.carpetas(req.query.carpeta, req.user)),
   documentos: handle(req => {
     const { tipo, codigo } = clave(req);
@@ -76,6 +81,8 @@ module.exports = {
     return informes.listGrupos(filtros, req.user);
   }),
   getFiltros: handle(req => informes.getFiltros(req.user)),
+  // Entrega al cliente de uno o varios informes emitidos (migración 042).
+  registrarEntrega: handle(req => entregas.registrarEntrega(parse('entrega', req.body), req.user)),
   // Tiempos de servicio del personal (KPI): con el permiso de Gestión de permisos.
   tiempos: handle(req => tiempos.getTiempos(req.query, req.user)),
   redaccion: handle(req => informes.sugerirRedaccion(parse('redaccion', req.body), req.user)),
@@ -127,6 +134,14 @@ module.exports = {
   agregarFoto: handle((req) => {
     const { tipo, codigo } = clave(req);
     return informes.agregarFoto(tipo, codigo, parse('foto', req.body), req.user);
+  }, 201),
+  fotosCampo: handle((req) => {
+    const { tipo, codigo } = clave(req);
+    return informes.fotosCampoPendientes(tipo, codigo, req.user);
+  }),
+  agregarFotosCampo: handle((req) => {
+    const { tipo, codigo } = clave(req);
+    return informes.agregarFotosCampo(tipo, codigo, parse('fotosCampo', req.body), req.user);
   }, 201),
   editarFoto: handle((req) => {
     const { tipo, codigo } = clave(req);

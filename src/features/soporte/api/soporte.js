@@ -15,6 +15,9 @@ export const soporteApi = {
   permisos: () => unwrap(api.get('/soporte/permisos')),
   aprobadores: () => unwrap(api.get('/soporte/configuracion/aprobadores')),
   guardarAprobadores: body => unwrap(api.put('/soporte/configuracion/aprobadores', body)),
+  // Formato nuevo del informe: tolerancias, listas y módulos de cada tipo.
+  formato: () => unwrap(api.get('/soporte/configuracion/formato')),
+  guardarFormato: body => unwrap(api.put('/soporte/configuracion/formato', body)),
   carpetas: (carpeta = '') => unwrap(api.get('/soporte/documentos/carpetas', { carpeta }, { timeout: 30000 })),
   documentos: (tipo, codigo) => unwrap(api.get(`${ruta(tipo, codigo)}/documentos`)),
   guardarPdf: (tipo, codigo, pdf, meta) => unwrap(api.post(`${ruta(tipo, codigo)}/documentos`, pdf, {
@@ -31,6 +34,8 @@ export const soporteApi = {
   // Cada acción responde el informe actualizado.
   guardar: (tipo, codigo, body) => unwrap(api.post(`${ruta(tipo, codigo)}/cambios`, body, { timeout: 30000 })).then(avisar),
   emitir: (tipo, codigo, body) => unwrap(api.post(`${ruta(tipo, codigo)}/emision`, body, { timeout: 30000 })),
+  // Entrega al cliente: { informes: [{ tipo, codigo }], fecha, medio, destino, observaciones, motivo }.
+  registrarEntrega: (body) => unwrap(api.post('/soporte/entregas', body, { timeout: 30000 })),
   enviarValidacion: (tipo, codigo, body) => unwrap(api.post(`${ruta(tipo, codigo)}/validacion`, body, { timeout: 30000 })),
   resolverValidacion: (tipo, codigo, body) => unwrap(api.post(`${ruta(tipo, codigo)}/validacion/resolver`, body, { timeout: 30000 })),
   retirarValidacion: (tipo, codigo, body) => unwrap(api.post(`${ruta(tipo, codigo)}/validacion/retirar`, body, { timeout: 30000 })),
@@ -46,6 +51,9 @@ export const soporteApi = {
   editarFoto: (tipo, codigo, id, body) => unwrap(api.put(`${ruta(tipo, codigo)}/fotos/${id}`, body, { timeout: 30000 })),
   quitarFoto: (tipo, codigo, id, body) => unwrap(api.post(`${ruta(tipo, codigo)}/fotos/${id}/quitar`, body, { timeout: 30000 })),
   ordenarFotos: (tipo, codigo, body) => unwrap(api.post(`${ruta(tipo, codigo)}/fotos/orden`, body, { timeout: 30000 })),
+  // Fotos de campo que envió ServiceMET: las que faltan (con imagen) y agregarlas.
+  fotosCampo: (tipo, codigo) => unwrap(api.get(`${ruta(tipo, codigo)}/fotos/campo`, undefined, { timeout: 60000 })),
+  agregarFotosCampo: (tipo, codigo, body) => unwrap(api.post(`${ruta(tipo, codigo)}/fotos/campo`, body, { timeout: 120000 })),
 
   // Próximos servicios: el año de la línea de tiempo, el resumen del
   // contador y la ficha de un equipo (Código Métrica).

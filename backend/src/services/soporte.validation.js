@@ -71,6 +71,9 @@ const schemas = {
     cliente: optionalText(250),
     tecnico: optionalText(100),
     validacion: z.preprocess(v => (v ? String(v).toUpperCase() : null), z.enum(['BORRADOR', 'PENDIENTE', 'APROBADO', 'OBSERVADO']).nullable()),
+    // Etapa del seguimiento (soporte.entregas.js).
+    etapa: z.preprocess(v => (v ? String(v).toUpperCase() : null),
+      z.enum(['PENDIENTE', 'EN_REVISION', 'DEVUELTO', 'APROBADO', 'EMITIDO', 'ENTREGADO'], { error: 'Etapa inválida.' }).nullable()),
     desde: z.preprocess(v => (v ? v : null), fecha.nullable()),
     hasta: z.preprocess(v => (v ? v : null), fecha.nullable()),
     // Lista agrupada por OTST o por técnico; `grupo` pide los informes de
@@ -97,6 +100,19 @@ const schemas = {
   }),
 
   emision: z.object({ version }),
+  // Entrega al cliente de la revisión vigente de uno o varios informes.
+  entrega: z.object({
+    informes: z.array(z.object({
+      tipo: z.preprocess(v => String(v ?? '').toUpperCase(), z.enum(CLAVES_TIPO, { error: 'Tipo de servicio inválido.' })),
+      codigo: z.string({ error: 'Falta el servicio.' }).transform(text).pipe(z.string().regex(CODIGO, 'Código de registro inválido.')),
+    }), { error: 'Elija los informes.' }).min(1, 'Elija al menos un informe.').max(100, 'Se registran hasta 100 entregas a la vez.'),
+    fecha: z.iso.date({ error: 'Indique la fecha de la entrega (AAAA-MM-DD).' }),
+    medio: z.enum(['CORREO', 'IMPRESO', 'OTRO'], { error: 'Elija cómo se entregó: correo, impreso u otro.' }),
+    destino: optionalText(200),
+    observaciones: optionalText(300),
+    // Solo para corregir una entrega ya registrada.
+    motivo: optionalText(300),
+  }).refine(data => data.medio !== 'OTRO' || data.observaciones, { message: 'Con «Otro medio», escriba cómo se entregó.', path: ['observaciones'] }),
   enviarValidacion: z.object({ version }),
   retirarValidacion: z.object({ version }),
   resolverValidacion: z.object({
@@ -152,6 +168,17 @@ const schemas = {
   }),
 
   fotoEdicion: z.object({ motivo, descripcion: optionalText(300) }),
+
+  // Fotos de campo (ServiceMET) que el área agrega al informe, con su descripción.
+  fotosCampo: z.object({
+    motivo,
+    fotos: z.array(z.object({
+      uuid: z.string({ error: 'Foto de campo inválida.' }).transform(value => value.trim().toLowerCase())
+        .pipe(z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, 'Foto de campo inválida.')),
+      descripcion: optionalText(300),
+    }), { error: 'Elija las fotos de campo.' }).min(1, 'Elija al menos una foto de campo.').max(MAX_FOTOS, `Elija como máximo ${MAX_FOTOS} fotos.`)
+      .refine(fotos => new Set(fotos.map(foto => foto.uuid)).size === fotos.length, 'Hay fotos repetidas.'),
+  }),
 
   fotoQuitar: z.object({ motivo }),
 

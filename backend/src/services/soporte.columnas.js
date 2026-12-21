@@ -6,6 +6,7 @@
 const { getPool, sql } = require('../config/db');
 const { TIPOS } = require('./soporte.tipos');
 const { httpError, text } = require('./soporte.validation');
+const { CAMPOS_PROPIOS } = require('./soporte.propios');
 
 // ─── Columnas ──────────────────────────────────────────────────────────────
 
@@ -15,6 +16,12 @@ const PROTEGIDAS = new Set([
   'tipo_servicio', 'estado_servicio', 'estado_servicio_csv', 'nombre_zip', 'inf_bal',
   'foto_balanza', 'categoria_balanza', 'hora_inicio', 'hora_fin',
 ]);
+
+/**
+ * Datos de un campo: la columna de ServiceMET o, si no es una, el campo que
+ * agrega DataMET+ (soporte.propios.js).
+ */
+const metaDe = (columnas, campo) => columnas.get(campo) || CAMPOS_PROPIOS.get(campo);
 
 const esEditable = (nombre, meta) => Boolean(meta)
   && !PROTEGIDAS.has(nombre)
@@ -149,9 +156,45 @@ const coercer = (campo, meta, valor) => {
       if (!match) throw httpError(400, `«${campo}» debe ser una hora (HH:MM).`);
       return `${match[1]}:${match[2]}`;
     }
+    case 'opcion': {
+      const value = String(crudo).toUpperCase();
+      if (!meta.opciones.includes(value)) throw httpError(400, `«${campo}» debe ser ${meta.opciones.join(', ')}.`);
+      return value;
+    }
+    case 'lista':
+      return coercerLista(campo, meta, crudo);
     default:
       throw httpError(400, `«${campo}» no se puede editar.`);
   }
+};
+
+const leerFilas = (campo, crudo) => {
+  if (Array.isArray(crudo)) return crudo;
+  try {
+    const filas = JSON.parse(String(crudo));
+    if (Array.isArray(filas)) return filas;
+  } catch {
+    // Se informa abajo.
+  }
+  throw httpError(400, `«${campo}» debe ser una lista.`);
+};
+
+/**
+ * Lista de un campo propio (ajustes, repuestos, recomendaciones): cada fila
+ * con sus columnas validadas; las filas sin su dato principal se descartan.
+ * Se guarda como JSON; vacía es null.
+ */
+const coercerLista = (campo, meta, crudo) => {
+  const filas = leerFilas(campo, crudo)
+    .map((fila, index) => {
+      if (!fila || typeof fila !== 'object' || Array.isArray(fila)) throw httpError(400, `«${campo}», fila ${index + 1}: no es válida.`);
+      return Object.fromEntries(Object.entries(meta.columnas).map(([columna, metaColumna]) => (
+        [columna, coercer(`${campo}, fila ${index + 1}, ${columna}`, metaColumna, fila[columna])]
+      )));
+    })
+    .filter(fila => fila[meta.principal] !== null);
+  if (filas.length > meta.maxFilas) throw httpError(400, `«${campo}» admite como máximo ${meta.maxFilas} filas.`);
+  return filas.length ? JSON.stringify(filas) : null;
 };
 
 const iguales = (a, b) => {
@@ -175,7 +218,7 @@ const planCambios = ({ fuente, datos, entrantes, columnas }) => {
   const nuevos = { ...datos };
   const cambios = [];
   for (const [campo, valor] of Object.entries(entrantes)) {
-    const meta = columnas.get(campo);
+    const meta = metaDe(columnas, campo);
     if (!esEditable(campo, meta)) throw httpError(400, `El campo «${campo}» no se puede editar.`);
     const despues = coercer(campo, meta, valor);
     const antes = valorEfectivo(campo, fuente, datos);
@@ -202,10 +245,18 @@ const leerDatos = (json) => {
 const iso = (value) => (value instanceof Date && !Number.isNaN(value.getTime()) ? value.toISOString() : null);
 const fechaIso = (value) => (value instanceof Date && !Number.isNaN(value.getTime()) ? value.toISOString().slice(0, 10) : null);
 
-/** Columnas que el formulario puede editar, con su tipo y largo máximo. */
-const columnasEditables = (columnas) => Object.fromEntries(
-  [...columnas.entries()].filter(([nombre, meta]) => esEditable(nombre, meta)),
-);
+/**
+ * Columnas que el formulario puede editar, con su tipo y largo máximo, y los
+ * campos que agrega DataMET+ (`propio`).
+ */
+const columnasEditables = (columnas) => ({
+  ...Object.fromEntries([...columnas.entries()].filter(([nombre, meta]) => esEditable(nombre, meta))),
+  ...Object.fromEntries([...CAMPOS_PROPIOS.entries()].map(([nombre, meta]) => [nombre, {
+    tipo: meta.tipo,
+    max: meta.max ?? null,
+    propio: true,
+  }])),
+});
 
 module.exports = {
   LARGO_COMENTARIO,
@@ -220,6 +271,7 @@ module.exports = {
   iso,
   leerDatos,
   mapColumna,
+  metaDe,
   normalizarFuente,
   planCambios,
 };

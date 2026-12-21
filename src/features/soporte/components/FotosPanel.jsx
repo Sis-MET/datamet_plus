@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { ArrowLeft, ArrowRight, Camera, Loader2, Trash2, Upload } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Camera, Loader2, Smartphone, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '../../../shared/utils/cn';
 import { CancelButton, DangerButton, EmptyState, Modal } from '../../calibration/components/primitives';
 import { fotoParaRegistro } from '../../rim/utils/fotos';
 import { MAX_FOTOS, fechaHora } from '../domain/informe';
+import { FotosCampoModal } from './FotosCampoModal';
 
 /** Descripción de una foto: se guarda al salir del campo. */
 function Descripcion({ foto, editable, onGuardar }) {
@@ -93,15 +94,44 @@ function QuitarFotoModal({ foto, onClose, onConfirm }) {
   );
 }
 
+/** Aviso de las fotos de campo que envió ServiceMET y todavía no están en el informe. */
+function AvisoFotosCampo({ pendientes, editable, libres, onElegir }) {
+  if (pendientes === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface-2/60 px-4 py-3">
+      <Smartphone className="h-5 w-5 shrink-0 text-fg-subtle" aria-hidden="true" />
+      <p className="min-w-0 flex-1 text-[13px] leading-snug text-fg-muted">
+        <span className="font-semibold text-fg">
+          {pendientes === 1 ? 'Hay 1 foto de campo' : `Hay ${pendientes} fotos de campo`}
+        </span>{' '}
+        que el técnico tomó en ServiceMET y no están en el informe.
+        {editable && libres <= 0 && ' Quite alguna foto para agregarlas.'}
+      </p>
+      {editable && libres > 0 && (
+        <button
+          type="button"
+          onClick={onElegir}
+          className="h-9 rounded-xl border border-line-strong bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs hover:bg-fg/[0.04]"
+        >
+          Elegir fotos de campo
+        </button>
+      )}
+    </div>
+  );
+}
+
 /**
  * Registro fotográfico del informe: hasta 12 fotos (dos hojas de 6), cada
- * una con su descripción, en el orden en que se imprimen.
+ * una con su descripción, en el orden en que se imprimen. Las fotos de
+ * campo de ServiceMET se agregan desde el aviso.
  */
-export function FotosPanel({ informe, editable, acciones }) {
+export function FotosPanel({ informe, plantilla, editable, acciones }) {
   const fotos = informe.fotos.map((foto, index) => ({ ...foto, posicion: index + 1 }));
   const libres = MAX_FOTOS - fotos.length;
   const [subiendo, setSubiendo] = useState(null);
   const [quitando, setQuitando] = useState(null);
+  const [eligiendoCampo, setEligiendoCampo] = useState(false);
+  const pendientesCampo = (informe.fotosCampo || []).filter(foto => !foto.agregada).length;
 
   const subir = useCallback(async (archivos) => {
     const lote = archivos.slice(0, libres);
@@ -139,6 +169,8 @@ export function FotosPanel({ informe, editable, acciones }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <AvisoFotosCampo pendientes={pendientesCampo} editable={editable} libres={libres} onElegir={() => setEligiendoCampo(true)} />
+
       {editable && libres > 0 && (
         <div
           {...getRootProps()}
@@ -159,6 +191,7 @@ export function FotosPanel({ informe, editable, acciones }) {
                 : <><span className="font-semibold text-fg">Elija las fotos</span> o arrástrelas aquí</>}
             </p>
             <p className="text-xs text-fg-subtle">JPG, PNG o WEBP · quedan {libres} de {MAX_FOTOS} · se reducen antes de subirse.</p>
+            <p className="text-xs text-fg-subtle">En el formato nuevo, la foto 1 sale en la primera hoja como foto general del equipo.</p>
           </div>
         </div>
       )}
@@ -218,11 +251,28 @@ export function FotosPanel({ informe, editable, acciones }) {
                 )}
               />
               <p className="text-[11.5px] text-fg-subtle">
-                {[foto.subidoPor?.nombre || foto.subidoPor?.usuario, fechaHora(foto.subidoEn)].filter(Boolean).join(' · ')}
+                {[foto.campo ? 'Foto de campo (ServiceMET)' : null, foto.subidoPor?.nombre || foto.subidoPor?.usuario, fechaHora(foto.subidoEn)]
+                  .filter(Boolean).join(' · ')}
               </p>
             </li>
           ))}
         </ol>
+      )}
+
+      {eligiendoCampo && (
+        <FotosCampoModal
+          plantilla={plantilla}
+          libres={libres}
+          cargar={acciones.fotosCampo}
+          onClose={() => setEligiendoCampo(false)}
+          onAgregar={(elegidas) => acciones.conMotivo(
+            { titulo: 'Agregar fotos de campo', accion: 'Agregar' },
+            async (motivo) => {
+              await acciones.agregarFotosCampo({ fotos: elegidas, motivo });
+              toast.success(elegidas.length === 1 ? 'Foto de campo agregada.' : `${elegidas.length} fotos de campo agregadas.`);
+            },
+          )}
+        />
       )}
 
       {quitando && (

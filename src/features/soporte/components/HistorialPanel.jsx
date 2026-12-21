@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { BadgeCheck, Camera, FilePenLine, Hash, History, PencilLine, Undo2 } from 'lucide-react';
+import { BadgeCheck, Camera, FilePenLine, Hash, History, PencilLine, Send, Undo2 } from 'lucide-react';
 import { EmptyState } from '../../calibration/components/primitives';
 import { ACCIONES_HISTORIAL, fechaHora, formatoFecha } from '../domain/informe';
 import { etiquetasCampos } from '../domain/plantillas';
+import { ETIQUETAS_PROPIAS, LISTAS, textoLista } from '../domain/propios';
 import { claseValoracion, CLASES_VALORACION } from '../domain/valoraciones';
 
 const ICONOS = {
@@ -17,12 +18,15 @@ const ICONOS = {
   REEMISION: BadgeCheck,
   REVISION_CANCELADA: Undo2,
   OTST_CAMBIADA: Hash,
+  ENTREGA: Send,
 };
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
-const mostrar = (valor) => {
+const mostrar = (valor, campo) => {
   if (valor === null || valor === undefined || valor === '') return 'vacío';
+  // Ajustes, repuestos y recomendaciones del formato nuevo se guardan como JSON.
+  if (LISTAS[campo]) return textoLista(campo, valor) || 'vacío';
   if (typeof valor === 'string' && FECHA.test(valor)) return formatoFecha(valor);
   const clase = claseValoracion(valor);
   if (clase && CLASES_VALORACION[clase].label !== valor) return `${valor} (${CLASES_VALORACION[clase].label})`;
@@ -42,9 +46,9 @@ function Cambios({ cambios, etiquetas }) {
               {cambio.ia && <span className="cal-badge cal-tone-info ml-1.5 align-middle" title="Texto redactado con la sugerencia de Gemini">IA</span>}
             </span>
             <span className="min-w-0 break-words text-fg">
-              <span className="text-fg-subtle line-through decoration-fg/30">{mostrar(cambio.antes)}</span>
+              <span className="text-fg-subtle line-through decoration-fg/30">{mostrar(cambio.antes, cambio.campo)}</span>
               <span className="px-1.5 text-fg-subtle">→</span>
-              {mostrar(cambio.despues)}
+              {mostrar(cambio.despues, cambio.campo)}
             </span>
           </li>
         ))}
@@ -65,8 +69,10 @@ function Cambios({ cambios, etiquetas }) {
 export function HistorialPanel({ informe, plantilla }) {
   const etiquetas = useMemo(() => {
     const mapa = etiquetasCampos(plantilla);
+    ETIQUETAS_PROPIAS.forEach((etiqueta, campo) => mapa.set(campo, etiqueta));
     mapa.set('descripcion', 'Descripción');
     mapa.set('otst', 'OTST');
+    mapa.set('entrega', 'Entrega al cliente');
     return mapa;
   }, [plantilla]);
   const { trazabilidad } = informe;

@@ -1,0 +1,280 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   INFORME DE SOPORTE TÉCNICO — FORMATO NUEVO (.st-doc.sn-doc, en prueba)
+   El diseño del modelo sugerido del certificado de Calibración (.cp-doc):
+   encabezado con el número en cada hoja y el acento amarillo de Métrica,
+   secciones numeradas, fichas de datos, tablas con cabecera oscura y filas
+   alternas, tarjetas con el resultado y los colores de estado solo donde
+   dicen algo. Las hojas siguen siendo .st-pagina (impresión y PDF).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Con las dos clases: gana a .st-doc (tipografía del formato actual) sin
+   depender del orden en que se cargan las hojas de estilo. */
+.st-doc.sn-doc {
+  --sn-texto: #1c1f23;
+  --sn-suave: #5b6470;
+  --sn-linea: #d5d9de;
+  --sn-banda: #22272e;
+  --sn-zebra: #f4f6f8;
+  --sn-acento: #ffd200;
+  --sn-ok: #127a3a;
+  --sn-aviso: #b54708;
+  --sn-mal: #b42318;
+  color: var(--sn-texto);
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, 'Figtree Variable', sans-serif;
+  font-size: 8.6pt;
+  line-height: 1.35;
+  font-variant-numeric: normal;
+}
+
+.sn-doc .st-pagina { padding: 10mm 14mm 8mm; }
+/* flow-root: el margen de lo primero del bloque (las firmas) queda dentro
+   y se mide al paginar. */
+.sn-doc .st-bloque { display: flow-root; padding-bottom: 4.5mm; }
+.sn-doc .st-marca { color: rgb(28 31 35 / 0.06); }
+
+.sn-suave { color: var(--sn-suave); }
+
+/* ── Encabezado y pie de cada hoja ── */
+.sn-cabecera {
+  display: grid;
+  flex: none;
+  grid-template-columns: 40mm 1fr auto;
+  align-items: center;
+  column-gap: 6mm;
+  padding-bottom: 2.5mm;
+  border-bottom: 0.8pt solid var(--sn-texto);
+}
+.sn-logo { display: block; width: 40mm; height: auto; }
+.sn-tipo { color: var(--sn-suave); font-size: 7.3pt; letter-spacing: 0.06em; text-transform: uppercase; }
+.sn-num { margin-top: 0.4mm; font-size: 13pt; font-weight: 700; letter-spacing: 0.02em; }
+.sn-caja {
+  min-width: 32mm;
+  border: 0.8pt solid var(--sn-texto);
+  font-size: 7.5pt;
+  text-align: center;
+}
+.sn-caja div { padding: 0.8mm 2mm; }
+.sn-caja div + div { border-top: 0.6pt solid var(--sn-texto); }
+.sn-caja strong { font-size: 8.5pt; }
+/* El espacio bajo el acento va fuera del cuerpo: el alto del cuerpo es lo
+   que la paginación reparte. */
+.sn-acento { flex: none; height: 1.6mm; margin: 0.5mm 0 5mm; background: var(--sn-acento); }
+
+.sn-pie {
+  display: grid;
+  flex: none;
+  grid-template-columns: 1fr auto;
+  gap: 0.6mm 4mm;
+  align-items: end;
+  padding-top: 2mm;
+  border-top: 0.6pt solid var(--sn-linea);
+  color: var(--sn-suave);
+  font-size: 6.9pt;
+  line-height: 1.3;
+}
+.sn-pie-hoja { color: var(--sn-texto); font-weight: 600; white-space: nowrap; }
+.sn-pie-hoja strong { font-weight: 700; }
+.sn-dir { grid-column: 1 / -1; font-size: 6.3pt; }
+
+/* ── Títulos ── */
+.sn-titulo h1 { margin: 0; font-size: 19pt; font-weight: 700; letter-spacing: -0.01em; line-height: 1.12; }
+.sn-titulo p { margin: 1.2mm 0 0; color: var(--sn-suave); font-size: 9pt; }
+.sn-doc .st-bloque:has(> .sn-titulo) { padding-bottom: 6mm; }
+
+.sn-h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 2.5mm;
+  margin: 0 0 2.5mm;
+  padding-bottom: 1mm;
+  border-bottom: 0.8pt solid var(--sn-texto);
+  font-size: 10.5pt;
+  font-weight: 700;
+}
+.sn-h2 span { color: var(--sn-suave); font-size: 9pt; font-variant-numeric: tabular-nums; }
+.sn-h3 { margin: 0 0 1.5mm; font-size: 8.8pt; font-weight: 700; }
+
+.sn-nota { margin: 1.4mm 0 0; color: var(--sn-suave); font-size: 7.2pt; }
+.sn-parrafo { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ── Fichas de datos ── */
+.sn-ficha {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 8mm;
+  margin: 0;
+}
+.sn-ficha > div {
+  display: grid;
+  grid-template-columns: 29mm 1fr;
+  gap: 2mm;
+  padding: 1.25mm 0;
+  border-bottom: 0.5pt solid var(--sn-linea);
+}
+.sn-ficha dt { color: var(--sn-suave); font-size: 7.8pt; }
+.sn-ficha dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.sn-ficha-3 { grid-template-columns: repeat(3, 1fr); column-gap: 6mm; }
+.sn-ficha-3 > div { grid-template-columns: auto 1fr; gap: 3mm; }
+
+.sn-alcance { margin: 0; }
+.sn-alcance > div {
+  display: grid;
+  grid-template-columns: 38mm 1fr;
+  gap: 3mm;
+  padding: 1mm 0;
+  border-bottom: 0.5pt solid var(--sn-linea);
+}
+.sn-alcance dt { font-weight: 600; }
+.sn-alcance dd { display: flex; flex-direction: column; gap: 0.5mm; margin: 0; }
+
+/* ── Tablas ── */
+.sn-tabla { width: 100%; border-collapse: collapse; font-size: 8.1pt; }
+.sn-tabla th {
+  padding: 1.1mm 1.6mm;
+  background: var(--sn-banda);
+  color: #fff;
+  font-size: 7.2pt;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: center;
+  vertical-align: bottom;
+}
+.sn-tabla th small { display: block; font-weight: 400; opacity: 0.75; }
+.sn-tabla td {
+  padding: 0.9mm 1.6mm;
+  border-bottom: 0.5pt solid var(--sn-linea);
+  text-align: center;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+.sn-tabla tbody tr:nth-child(even) td { background: var(--sn-zebra); }
+.sn-tabla tfoot td {
+  padding-top: 1.2mm;
+  padding-bottom: 1.2mm;
+  border-top: 0.8pt solid var(--sn-texto);
+  border-bottom: 0;
+  font-weight: 600;
+}
+.sn-tabla tfoot strong { font-weight: 700; }
+.sn-tabla .sn-izq { text-align: left; }
+.sn-tabla .sn-n { width: 8mm; }
+.sn-tabla td small { display: block; color: var(--sn-suave); font-size: 6.9pt; font-weight: 400; }
+.sn-rangos { width: auto; min-width: 110mm; }
+
+.sn-estado { display: inline-flex; align-items: center; gap: 1.2mm; white-space: nowrap; }
+.sn-urgente { color: var(--sn-mal); font-weight: 700; }
+
+/* ── Pruebas ── */
+.sn-pruebas { display: flex; gap: 4mm; align-items: flex-start; }
+.sn-prueba { flex: 1 1 0; min-width: 0; }
+.sn-prueba-ancha { flex-grow: 1.45; }
+.sn-prueba-titulo { display: flex; align-items: baseline; justify-content: space-between; gap: 2mm; margin-bottom: 1mm; }
+.sn-prueba-titulo strong { font-size: 8.4pt; }
+.sn-prueba-titulo span { color: var(--sn-suave); font-size: 7.3pt; }
+
+.sn-pruebas-pie { display: flex; gap: 6mm; align-items: center; justify-content: space-between; margin-top: 2.5mm; }
+.sn-pruebas-pie:empty { display: none; }
+.sn-pruebas-pie .sn-diagrama { width: 62mm; flex: none; }
+.sn-pruebas-pie.sn-camion { flex-direction: column; align-items: stretch; }
+.sn-pruebas-pie.sn-camion .sn-diagrama { width: 100%; max-width: 120mm; align-self: center; }
+
+.sn-valoraciones { display: flex; gap: 8mm; margin: 0; }
+.sn-valoraciones > div { display: flex; align-items: baseline; gap: 2mm; }
+.sn-valoraciones dt { color: var(--sn-suave); font-size: 7.8pt; }
+.sn-valoraciones dd { margin: 0; font-weight: 600; }
+
+.sn-diagrama svg { display: block; width: 100%; height: auto; }
+
+/* ── Inspección ── */
+.sn-columnas { display: grid; gap: 5mm; align-items: start; }
+.sn-columnas-2 { grid-template-columns: 1fr 1fr; }
+.sn-columnas-3 { grid-template-columns: 1fr 1fr 1fr; }
+.sn-inspeccion td:not(.sn-izq) { width: 22mm; }
+.sn-columnas-3 .sn-inspeccion td:not(.sn-izq) { width: 18mm; }
+/* Cita de las fotos de campo del parámetro: «Foto 3». */
+.sn-cita { margin-left: 1.5mm; color: var(--sn-suave); font-size: 6.6pt; white-space: nowrap; }
+
+/* ── Resultado del servicio ── */
+/* Siempre tres columnas: cada tarjeta mide lo mismo en todos los informes. */
+.sn-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin-bottom: 3.5mm; }
+.sn-kpi { padding: 2.4mm 3mm; border: 0.6pt solid var(--sn-linea); border-top: 1.2mm solid var(--sn-banda); }
+.sn-kpi span { display: block; color: var(--sn-suave); font-size: 7pt; letter-spacing: 0.04em; text-transform: uppercase; }
+.sn-kpi strong { display: flex; align-items: center; gap: 1.5mm; margin-top: 1mm; font-size: 11pt; line-height: 1.2; }
+.sn-kpi small { display: block; margin-top: 0.6mm; color: var(--sn-suave); font-size: 7.2pt; }
+.sn-kpi.sn-ok { border-top-color: var(--sn-ok); }
+.sn-kpi.sn-ok strong { color: var(--sn-ok); }
+.sn-kpi.sn-aviso { border-top-color: var(--sn-aviso); }
+.sn-kpi.sn-aviso strong { color: var(--sn-aviso); }
+.sn-kpi.sn-mal { border-top-color: var(--sn-mal); }
+.sn-kpi.sn-mal strong { color: var(--sn-mal); }
+
+.sn-resultado { display: grid; grid-template-columns: 1fr; gap: 5mm; align-items: start; }
+.sn-resultado.sn-con-foto { grid-template-columns: 1fr 64mm; }
+.sn-resultado-datos { display: flex; flex-direction: column; gap: 3mm; min-width: 0; }
+.sn-resultado-datos:empty { display: none; }
+
+.sn-condicion { display: grid; grid-template-columns: repeat(var(--sn-n, 3), 1fr); gap: 2mm; margin: 0; }
+.sn-condicion > div { padding: 1.6mm 2.2mm; background: var(--sn-zebra); }
+.sn-condicion dt { color: var(--sn-suave); font-size: 7pt; letter-spacing: 0.04em; text-transform: uppercase; }
+.sn-condicion dd { margin: 0.6mm 0 0; font-size: 9pt; font-weight: 600; }
+
+.sn-conclusion span { display: block; color: var(--sn-suave); font-size: 7.8pt; }
+.sn-conclusion p { margin: 0.6mm 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+
+.sn-lista { margin: 0; }
+.sn-lista > div {
+  display: grid;
+  grid-template-columns: 30mm 1fr;
+  gap: 2mm;
+  padding: 1.2mm 0;
+  border-bottom: 0.5pt solid var(--sn-linea);
+}
+.sn-lista dt { color: var(--sn-suave); font-size: 7.8pt; }
+.sn-lista dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.sn-urgentes { padding: 2.2mm 3mm; border-left: 1.2mm solid var(--sn-mal); background: #fdf1f0; }
+.sn-urgentes strong { display: block; color: var(--sn-mal); font-size: 7.3pt; letter-spacing: 0.04em; text-transform: uppercase; }
+.sn-urgentes ul { margin: 1mm 0 0; padding-left: 4mm; list-style: disc; }
+.sn-urgentes li + li { margin-top: 0.6mm; }
+
+.sn-foto-general { margin: 0; }
+.sn-foto-general .sn-foto-marco { height: 50mm; }
+.sn-foto-marco {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 0.5pt solid var(--sn-linea);
+  background: var(--sn-zebra);
+}
+.sn-foto-marco img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.sn-doc figcaption { display: flex; flex-direction: column; gap: 0.3mm; margin-top: 1.2mm; font-size: 7.4pt; line-height: 1.3; }
+.sn-doc figcaption span { color: var(--sn-suave); overflow-wrap: anywhere; }
+
+.sn-resumen td { padding-top: 1.2mm; padding-bottom: 1.2mm; }
+.sn-celda { display: inline-flex; flex-direction: column; align-items: center; gap: 0.3mm; }
+.sn-evaluacion { display: inline-flex; align-items: center; gap: 1mm; font-size: 7pt; }
+.sn-dentro { color: var(--sn-ok); }
+.sn-fuera { color: var(--sn-mal); font-weight: 700; }
+
+/* ── Módulos del área ── */
+.sn-celdas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3mm; margin: 0; }
+.sn-celdas > div { padding: 2mm 3mm; border: 0.6pt solid var(--sn-linea); border-top: 1.2mm solid var(--sn-banda); }
+.sn-celdas dt { color: var(--sn-suave); font-size: 7pt; letter-spacing: 0.04em; text-transform: uppercase; }
+.sn-celdas dd { margin: 0.8mm 0 0; font-size: 9.2pt; font-weight: 600; }
+
+/* ── Firmas ── */
+.sn-firmas { display: grid; grid-template-columns: repeat(var(--sn-n, 2), 1fr); gap: 9mm; margin-top: 2mm; }
+.sn-firma { padding-top: 14mm; }
+.sn-firma div { padding-top: 1.2mm; border-top: 0.7pt solid var(--sn-texto); }
+.sn-firma strong { display: block; font-size: 8.8pt; }
+.sn-firma span { color: var(--sn-suave); font-size: 7.3pt; }
+.sn-firma.sn-pendiente strong { color: var(--sn-suave); font-style: italic; font-weight: 600; }
+/* Firma tomada en la tableta: ocupa el espacio para firmar, sobre la línea. */
+.sn-firma.sn-firmada { padding-top: 0; }
+.sn-firma > img { display: block; height: 14mm; max-width: 60mm; object-fit: contain; object-position: left bottom; }
+
+/* ── Registro fotográfico ── */
+.sn-fotos { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm 6mm; }
+.sn-foto { margin: 0; }
+.sn-foto .sn-foto-marco { height: 62mm; }

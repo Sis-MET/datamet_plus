@@ -145,6 +145,7 @@
 .st-pruebas { --st-fila: 12pt; row-gap: 1.2pt; }
 .st-pruebas .st-dif { min-height: 13pt; }
 .st-retorno { --st-fila: 13pt; margin-top: 8pt; }
+.st-retorno-titulo + .st-retorno { margin-top: 4pt; }
 .st-retorno .st-c:not(.st-verde) { min-height: 16pt; }
 
 .st-checklist { --st-fila: 12pt; row-gap: 1.5pt; }

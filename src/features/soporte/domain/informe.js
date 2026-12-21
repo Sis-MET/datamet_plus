@@ -9,7 +9,8 @@ export const ESTADOS_INFORME = {
   PENDIENTE: { label: 'Pendiente', tone: 'neutral', descripcion: 'Con los datos de ServiceMET, sin revisar' },
   BORRADOR: { label: 'Borrador', tone: 'warning', descripcion: 'Revisado o corregido, sin emitir' },
   EMITIDO: { label: 'Emitido', tone: 'success', descripcion: 'Emitido; para cambiarlo se abre una revisión' },
-  EN_REVISION: { label: 'En revisión', tone: 'info', descripcion: 'Emitido, con una revisión en borrador' },
+  // No es la etapa «En revisión» del seguimiento (validación): es una reemisión.
+  EN_REVISION: { label: 'Reemisión en curso', tone: 'info', descripcion: 'Emitido, con una revisión en borrador' },
 };
 
 export const ACCIONES_HISTORIAL = {
@@ -28,13 +29,14 @@ export const ACCIONES_HISTORIAL = {
   VALIDACION_OBSERVADA: 'Devuelto con observaciones',
   VALIDACION_RETIRADA: 'Validación retirada',
   OTST_CAMBIADA: 'Cambio de OTST',
+  ENTREGA: 'Entregado al cliente',
 };
 
 export const ESTADOS_VALIDACION = {
   BORRADOR: { label: 'Sin enviar a validación', tone: 'neutral' },
   PENDIENTE: { label: 'Pendiente de validación', tone: 'info' },
   APROBADO: { label: 'Aprobado para emitir', tone: 'success' },
-  OBSERVADO: { label: 'Con observaciones', tone: 'warning' },
+  OBSERVADO: { label: 'Devuelto con observaciones', tone: 'warning' },
 };
 
 export const MAX_FOTOS = 12;
@@ -127,7 +129,7 @@ export function numeroInforme(otst, codMetrica) {
 export const AGRUPACIONES = ['otst', 'tecnico', 'ninguno'];
 
 /** Filtros de la lista sin aplicar. */
-export const filtrosVacios = () => ({ q: '', tipo: '', estado: '', cliente: '', tecnico: '', desde: '', hasta: '', validacion: '' });
+export const filtrosVacios = () => ({ q: '', tipo: '', etapa: '', cliente: '', tecnico: '', desde: '', hasta: '', validacion: '' });
 
 /** Texto corto del dato original para mostrarlo bajo un campo corregido. */
 export function textoOriginal(valor, tipo) {
@@ -179,7 +181,8 @@ export function nombreArchivo(plantilla, numero, valores, revision = 0) {
 
 // ─── Revisiones y pie ──────────────────────────────────────────────────────
 
-const fechaCorta = (valor) => {
+/** Fecha local corta («12/12/2026») de una fecha y hora ISO. */
+export const fechaCorta = (valor) => {
   const fecha = valor ? new Date(valor) : null;
   return fecha && !Number.isNaN(fecha.getTime())
     ? fecha.toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric' })

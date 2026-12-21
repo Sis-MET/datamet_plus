@@ -15,21 +15,26 @@ import { useResource } from '../../system/hooks/useResource';
 import { soporteApi } from '../api/soporte';
 import { avisosEmision } from '../domain/avisos';
 import { aNumero } from '../domain/calculos';
+import { revisadoDe } from '../domain/formato';
 import {
   ESTADOS_INFORME, cambiosParaGuardar, fechaHora, formatoFecha, mismoValor, nombreArchivo, notasRevision, pieDeInforme,
   pieDeRevision, prepararPdfEmitido, sinCambios, valorGuardado, valoresInforme,
 } from '../domain/informe';
 import { PLANTILLAS, seccionesEditor, tipoServicio } from '../domain/plantillas';
+import { conSeccionesPropias, seccionesPropias } from '../domain/propios';
 import { FotosPanel } from './FotosPanel';
 import { HistorialPanel } from './HistorialPanel';
 import { MotivoModal } from './MotivoModal';
 import { OtstModal } from './OtstModal';
 import { RevisionesPanel } from './RevisionesPanel';
 import { SeccionEditor } from './secciones';
-import { Impresion, VistaPrevia } from './VistaPrevia';
+import { Impresion, SelectorFormato, VistaPrevia } from './VistaPrevia';
+import { useFormatoVista } from '../hooks/useFormatoVista';
+import { useAjustesFormato } from '../hooks/useAjustesFormato';
 import { GuardadoPdf } from './GuardadoPdf';
 import { pedirDestino } from './destinoPdf';
 import { ValidacionPanel } from './ValidacionPanel';
+import { SeguimientoInforme } from './SeguimientoInforme';
 import { GuardarPdfModal } from './GuardarPdfModal';
 import { DocumentosPanel, PdfGuardadoModal } from './DocumentosPanel';
 
@@ -44,6 +49,11 @@ function Seccion({ seccion, editor }) {
     <section id={`seccion-${seccion.id}`} aria-labelledby={`titulo-${seccion.id}`} className="card scroll-mt-24 p-4 shadow-card sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h3 id={`titulo-${seccion.id}`} className="text-sm font-semibold text-fg">{seccion.titulo}</h3>
+        {seccion.propia && (
+          <span className="cal-badge cal-tone-info" title="Datos que completa el área en DataMET+. Solo se imprimen en el formato nuevo, en prueba.">
+            Formato nuevo
+          </span>
+        )}
         {distintos > 0 && (
           <span className="cal-badge cal-tone-info" title="Datos distintos de los que subió el técnico desde ServiceMET">
             {distintos} {distintos === 1 ? 'dato corregido' : 'datos corregidos'}
@@ -242,6 +252,9 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
   const [emitiendo, setEmitiendo] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const [imprimiendo, setImprimiendo] = useState(false);
+  // Formato de la vista previa: el actual o el nuevo, en prueba (fase A).
+  const [formato, setFormato] = useFormatoVista();
+  const [imprimiendoPrueba, setImprimiendoPrueba] = useState(false);
   // Descarga local opcional, independiente del archivo del área.
   const [guardandoPdf, setGuardandoPdf] = useState(null);
   const [destinoServidor, setDestinoServidor] = useState(null);
@@ -269,7 +282,13 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
   }, [reload]);
 
   const plantilla = PLANTILLAS[tipo];
-  const secciones = useMemo(() => seccionesEditor(plantilla), [plantilla]);
+  // Formato nuevo: la configuración (tolerancias, listas y módulos) y las
+  // secciones con los datos que completa el área.
+  const ajustesFormato = useAjustesFormato(formato === 'nuevo');
+  const secciones = useMemo(() => {
+    const base = seccionesEditor(plantilla);
+    return formato === 'nuevo' ? conSeccionesPropias(base, seccionesPropias(tipo, ajustesFormato)) : base;
+  }, [plantilla, formato, tipo, ajustesFormato]);
   const editable = Boolean(informe?.acciones?.editar);
   // Comercial: la revisión emitida vigente, sin historial interno ni archivo del área.
   const consulta = Boolean(informe?.consulta);
@@ -296,7 +315,8 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
       valor,
       original,
       pendiente,
-      distinto: !mismoValor(valor, original, numerico ? 'numero' : undefined),
+      // Los datos que agrega DataMET+ no tienen un original de ServiceMET.
+      distinto: !meta?.propio && !mismoValor(valor, original, numerico ? 'numero' : undefined),
       bloqueado: !editableDatos || !meta,
       max: meta?.max || undefined,
       invalido: numerico && !vacio(valor) && aNumero(valor) === null,
@@ -364,6 +384,8 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
     editarFoto: (id, body) => aplicar(soporteApi.editarFoto(tipo, codigo, id, body)),
     quitarFoto: (id, body) => aplicar(soporteApi.quitarFoto(tipo, codigo, id, body)),
     ordenarFotos: (body) => aplicar(soporteApi.ordenarFotos(tipo, codigo, body)),
+    fotosCampo: () => soporteApi.fotosCampo(tipo, codigo),
+    agregarFotosCampo: (body) => aplicar(soporteApi.agregarFotosCampo(tipo, codigo, body)),
   }), [aplicar, codigo, conMotivo, tipo]);
 
   const guardar = async () => {
@@ -455,6 +477,13 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
     pie: pieDeInforme(informe),
     notas: notasRevision(informe.revisiones, informe.revisionAbierta),
   };
+  // La vista previa puede mostrar el formato nuevo; se emite e imprime con el actual.
+  const documentoVista = formato === 'nuevo'
+    ? { ...documento, formato, revisado: revisadoDe(informe), tipo, ajustes: ajustesFormato }
+    : documento;
+  const selectorFormato = (
+    <SelectorFormato formato={formato} onChange={setFormato} onImprimir={() => setImprimiendoPrueba(true)} imprimiendo={imprimiendoPrueba} />
+  );
   const copiaVigente = (informe.revisiones || []).some(copia => copia.revision === informe.revision);
 
   /**
@@ -623,6 +652,8 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
         </div>
       </div>
 
+      <SeguimientoInforme informe={informe} tipo={tipo} codigo={codigo} onCambio={recargar} />
+
       {!emitido && (
         <ValidacionPanel informe={informe} pendientes={cantidadPendientes} avisos={avisos.length}
           onAccion={aplicar} tipo={tipo} codigo={codigo} />
@@ -715,7 +746,7 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
               {secciones.map(seccion => <Seccion key={seccion.id} seccion={seccion} editor={editor} />)}
             </>
           )}
-          {tab === 'fotos' && <FotosPanel informe={informe} editable={editableDatos} acciones={acciones} />}
+          {tab === 'fotos' && <FotosPanel informe={informe} plantilla={plantilla} editable={editableDatos} acciones={acciones} />}
           {tab === 'historial' && (
             <>
               <RevisionesPanel
@@ -727,7 +758,12 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
               {!consulta && <HistorialPanel informe={informe} plantilla={plantilla} />}
             </>
           )}
-          {tab === 'vista' && <VistaPrevia {...documento} />}
+          {tab === 'vista' && (
+            <>
+              {selectorFormato}
+              <VistaPrevia {...documentoVista} />
+            </>
+          )}
         </div>
 
         {tab !== 'vista' && previaMontada && (
@@ -738,8 +774,9 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
             anchoFijo={anchoFijo}
             className="flex flex-col gap-3"
           >
+            {selectorFormato}
             <div className="min-h-0 overflow-y-auto overscroll-contain rounded-2xl">
-              <Congelable congelado={congelada}><VistaPrevia {...documento} /></Congelable>
+              <Congelable congelado={congelada}><VistaPrevia {...documentoVista} /></Congelable>
             </div>
           </ColumnaPreviaLateral>
         )}
@@ -827,6 +864,14 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
       )}
 
       {imprimiendo && <Impresion {...documento} titulo={titulo} onTerminar={() => setImprimiendo(false)} />}
+      {imprimiendoPrueba && (
+        <Impresion
+          {...documentoVista}
+          marca="PRUEBA"
+          titulo={`${titulo} - formato nuevo (prueba)`}
+          onTerminar={() => setImprimiendoPrueba(false)}
+        />
+      )}
       {destinoServidor && <GuardarPdfModal tipo={tipo} codigo={codigo} {...destinoServidor}
         onClose={() => setDestinoServidor(null)} onGuardado={recargarArchivo} />}
       {pdfAbierto && <PdfGuardadoModal key={pdfAbierto.id} documento={pdfAbierto} onClose={() => setPdfAbierto(null)} />}

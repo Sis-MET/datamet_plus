@@ -3,6 +3,7 @@ import { safeStorage } from '../../shared/utils/storage';
 import { usePestanaRuta } from '../../shared/navigation/ruta';
 import { InformeEditor } from './components/InformeEditor';
 import { AprobadoresPanel } from './components/AprobadoresPanel';
+import { FormatoInformePanel } from './components/FormatoInformePanel';
 import { soporteApi } from './api/soporte';
 import { useResource } from '../system/hooks/useResource';
 import { InformesLista } from './components/InformesLista';
@@ -111,7 +112,12 @@ export function SoportePage() {
   return (
     <main className={`mx-auto flex w-full flex-col gap-4 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 ${ancho}`}>
       <div className="vt-panel flex flex-col gap-4">
-      {!abierto && pestana === 'configuracion' && <AprobadoresPanel />}
+      {!abierto && pestana === 'configuracion' && (
+        <>
+          <AprobadoresPanel />
+          <FormatoInformePanel />
+        </>
+      )}
       {abierto && (
         <InformeEditor key={`${abierto.tipo}:${abierto.codigo}`} tipo={abierto.tipo} codigo={abierto.codigo} onVolver={cerrar} />
       )}

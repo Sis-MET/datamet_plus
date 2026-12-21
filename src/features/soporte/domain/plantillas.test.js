@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import columnas from './columnas.fixture.json';
+import { formatoNuevo } from './formato';
 import { PLANTILLAS, TIPOS_SERVICIO, etiquetasCampos, filasVisibles, seccionesEditor } from './plantillas';
+import { ETIQUETAS_PROPIAS } from './propios';
 import { claseValoracion } from './valoraciones';
 
 // Columnas reales de DATA_SERVICIOS_DATOS_* (octubre 2026). Si ServiceMET
@@ -17,12 +19,19 @@ const camposDeBloque = (bloque) => {
   switch (bloque.tipo) {
     case 'datos': return bloque.filas.flat().map(c => c.campo);
     case 'texto':
-    case 'tecnico': return [bloque.campo];
+    case 'tecnico':
+    case 'firmas': return [bloque.campo];
+    case 'resultado': return [
+      ...(bloque.texto ? [bloque.texto] : []), ...bloque.conclusion, ...bloque.proximo, ...bloque.estados, ...bloque.precintos,
+    ].map(c => c.campo);
+    case 'falla': return bloque.campos.map(c => c.campo);
+    case 'listaPropia': return [bloque.campo, ...(bloque.pie ? [bloque.pie] : [])];
     case 'checklist': return bloque.items.flatMap(item => [item.estado, item.ajuste]);
     case 'checklist3': return bloque.columnas.flat().map(c => c.campo);
     case 'adicionales': return bloque.campos.map(c => c.campo);
     case 'conclusion': return [...bloque.campos, ...(bloque.extras || [])].map(c => c.campo);
     case 'pruebas':
+    case 'soloEditor':
     case 'excentricidadAvanzado':
     case 'repetibilidadAvanzado':
     case 'linealidadAvanzado':
@@ -48,12 +57,14 @@ describe('plantillas', () => {
     }
   });
 
-  it.each(Object.keys(PLANTILLAS))('%s solo usa columnas que existen en su tabla', (tipo) => {
+  it.each(Object.keys(PLANTILLAS))('%s solo usa columnas que existen en su tabla (en los dos formatos)', (tipo) => {
     const faltan = [];
-    for (const bloque of PLANTILLAS[tipo].bloques) {
+    for (const bloque of [...PLANTILLAS[tipo].bloques, ...formatoNuevo(PLANTILLAS[tipo]).bloques]) {
       for (const nombre of camposDeBloque(bloque)) {
         if (COLUMNAS[tipo].has(nombre)) continue;
-        if (bloque.tipo === 'pruebas' && AUSENTES_PERMITIDOS.pruebas.test(nombre)) continue;
+        // Los datos que agrega DataMET+ (fase B) no están en las tablas de ServiceMET.
+        if (ETIQUETAS_PROPIAS.has(nombre)) continue;
+        if (['pruebas', 'soloEditor'].includes(bloque.tipo) && AUSENTES_PERMITIDOS.pruebas.test(nombre)) continue;
         faltan.push(`${bloque.id}: ${nombre}`);
       }
     }
@@ -72,10 +83,10 @@ describe('plantillas', () => {
     expect(etiquetas.get('ind_inicial_3')).toBe('Pruebas Metrológicas Iniciales · linealidad, indicación 3');
   });
 
-  it('las pruebas del preventivo avanzado se editan en una sola sección', () => {
+  it('las pruebas del preventivo avanzado se editan en una sección por momento', () => {
     const pruebas = seccionesEditor(PLANTILLAS.MPA).filter(s => s.tipo === 'pruebas');
-    expect(pruebas).toHaveLength(1);
-    expect(pruebas[0].division).toBe('e');
+    expect(pruebas.map(s => s.titulo)).toEqual(['Pruebas metrológicas iniciales', 'Pruebas metrológicas finales']);
+    expect(pruebas.map(s => s.division)).toEqual(['e', 'e']);
   });
 
   it('muestra las filas de la plantilla y las que traen datos', () => {

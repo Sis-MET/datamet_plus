@@ -5,9 +5,9 @@
  * conserva las proporciones del Excel.
  */
 import { cn } from '../../../../shared/utils/cn';
-import { calcularPruebas, conUnidad, formatoNumero } from '../../domain/calculos';
+import { conUnidad, formatoNumero } from '../../domain/calculos';
+import { duracion, horaCorta, lecturasPruebas, resultadosPruebas } from '../../domain/formato';
 import { formatoFecha } from '../../domain/informe';
-import { filasConDatos } from '../../domain/plantillas';
 import { leerPlataforma } from '../../domain/plataforma';
 import { DiagramaCamion, DiagramaPlataforma } from './diagramas';
 import { Simbolo, Valoracion } from './Simbolo';
@@ -43,9 +43,16 @@ const textoDe = (valor) => (vacio(valor) ? '-' : String(valor));
 
 /** Valor de un campo de datos: fecha con formato, número o texto. */
 const valorCampo = (definicion, valores, contexto) => {
-  const valor = valores[definicion.campo];
+  // `respaldo`: el campo que se imprime si este no tiene dato.
+  const valor = vacio(valores[definicion.campo]) && definicion.respaldo ? valores[definicion.respaldo] : valores[definicion.campo];
   if (vacio(valor)) return '-';
   if (definicion.tipo === 'fecha') return formatoFecha(valor);
+  if (definicion.tipo === 'hora') {
+    // `desde`: la hora de inicio, para agregar la duración («11:23 · 33 min»).
+    const tiempo = definicion.desde ? duracion(valores[definicion.desde], valor) : null;
+    const hora = horaCorta(valor) || String(valor);
+    return tiempo ? `${hora} · ${tiempo}` : hora;
+  }
   if (definicion.tipo === 'numero' && definicion.unidad) return conUnidad(valor, contexto.decimales, contexto.unidad);
   if (definicion.tipo === 'estado') return <Valoracion valor={valor} />;
   // Cero celdas no es un dato: la plantilla lo imprimía como «-».
@@ -68,11 +75,14 @@ function Barra({ titulo, izq = false, r = 'A:AG', f = 1 }) {
   return <C r={r} f={f} tipo="barra" izq={izq}>{titulo}</C>;
 }
 
+/** Una fila con todos sus campos opcionales y vacíos no se imprime. */
+const filaVisible = (fila, valores) => fila.some(definicion => !definicion.opcional || !vacio(valores[definicion.campo]));
+
 function BloqueDatos({ bloque, valores, contexto }) {
   return (
     <Grid className="st-datos">
       <Barra titulo={bloque.titulo} izq />
-      {bloque.filas.map(([izq, der], index) => {
+      {bloque.filas.filter(fila => filaVisible(fila, valores)).map(([izq, der], index) => {
         const fila = index + 2;
         return [
           <C key={`${izq.campo}-e`} r="A:D" f={fila} tipo="etq" izq>{izq.label}</C>,
@@ -159,44 +169,14 @@ function BloqueTexto({ bloque, valores }) {
  * Solo se imprimen las filas con datos (al menos una).
  */
 function datosPruebas(esquema, valores, contexto, preferida = 'd') {
-  const presentes = new Set(Object.keys(valores));
-  const nExc = filasConDatos(esquema.exc, valores, presentes);
-  const nRep = filasConDatos(esquema.rep, valores, presentes);
-  const nLin = filasConDatos(esquema.lin, valores, presentes);
-  const exc = Array.from({ length: nExc }, (_, index) => {
-    const i = index + 1;
-    const posicion = valores[esquema.exc.posicion(i)];
-    return { posicion: vacio(posicion) ? i : posicion, indicacion: valores[esquema.exc.indicacion(i)] };
-  });
-  const rep = Array.from({ length: nRep }, (_, index) => valores[esquema.rep.indicacion(index + 1)]);
-  const lin = Array.from({ length: nLin }, (_, index) => ({
-    carga: valores[esquema.lin.carga(index + 1)],
-    indicacion: valores[esquema.lin.indicacion(index + 1)],
-  }));
-  const cargaExc = valores[esquema.exc.carga];
-  const cargaRep = valores[esquema.rep.carga];
-  const resultados = calcularPruebas(
-    {
-      excentricidad: exc.map(e => e.indicacion),
-      repetibilidad: rep,
-      linealidad: lin,
-      cargas: { excentricidad: cargaExc, repetibilidad: cargaRep },
-    },
-    { rangos: contexto.rangos, decimales: contexto.decimales, preferida },
-  );
-  const lecturas = exc.filter(e => !vacio(e.indicacion)).length;
+  const datos = lecturasPruebas(esquema, valores);
+  const lecturas = datos.exc.filter(e => !vacio(e.indicacion)).length;
   const plataforma = esquema.plataforma
     ? leerPlataforma(valores[esquema.plataforma.tipo], valores[esquema.plataforma.puntos], lecturas)
     : null;
   return {
-    cargaExc,
-    cargaRep,
-    exc,
-    rep,
-    lin,
-    retorno: valores[esquema.retorno],
-    estabilidad: valores[esquema.estabilidad],
-    resultados,
+    ...datos,
+    resultados: resultadosPruebas(datos, contexto, preferida),
     plataforma: lecturas > 0 ? plataforma : null,
   };
 }
@@ -391,7 +371,14 @@ function BloqueLinealidadAvanzado({ bloque, valores, contexto }) {
 }
 
 function BloqueRetorno({ bloque, valores }) {
-  return <RetornoEstabilidad retorno={valores[bloque.esquema.retorno]} estabilidad={valores[bloque.esquema.estabilidad]} />;
+  const cuadros = <RetornoEstabilidad retorno={valores[bloque.esquema.retorno]} estabilidad={valores[bloque.esquema.estabilidad]} />;
+  if (!bloque.titulo) return cuadros;
+  return (
+    <>
+      <Grid className="st-retorno-titulo"><Barra titulo={bloque.titulo} /></Grid>
+      {cuadros}
+    </>
+  );
 }
 
 // ─── Tablas de estado ──────────────────────────────────────────────────────

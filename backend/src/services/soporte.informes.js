@@ -58,7 +58,7 @@ const {
   registrarHistorial,
   verificarVersion,
 } = require('./soporte.escritura');
-const { agregarFoto, editarFoto, ordenarFotos, quitarFoto } = require('./soporte.fotos');
+const { agregarFoto, agregarFotosCampo, editarFoto, fotosCampoPendientes, ordenarFotos, quitarFoto } = require('./soporte.fotos');
 
 // ─── Corrección y emisión ─────────────────────────────────────────────────
 
@@ -542,6 +542,8 @@ module.exports = {
   verificarVersion,
   // Fotos.
   agregarFoto,
+  agregarFotosCampo,
+  fotosCampoPendientes,
   editarFoto,
   ordenarFotos,
   quitarFoto,

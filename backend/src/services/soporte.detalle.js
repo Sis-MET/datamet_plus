@@ -9,6 +9,8 @@ const redaccion = require('./soporte.redaccion');
 const revisiones = require('./soporte.revisiones');
 const { columnasDe, columnasEditables, iso, leerDatos, normalizarFuente } = require('./soporte.columnas');
 const { permisos } = require('./soporte.permisos');
+const { seguimientoDe } = require('./soporte.entregas');
+const campo = require('./soporte.campo');
 
 const INFORME_SELECT = `
   SELECT id, tipo, codigo_registro, numero, datos, estado, revision, version,
@@ -27,7 +29,8 @@ const leerFuente = async (tipo, codigo, columnas, request = getPool().request(),
       ORDER BY n DESC;`);
   const row = result.recordset[0];
   if (!row) throw httpError(404, 'No se encontró el servicio en DataMET (o fue anulado al volver a subirse desde ServiceMET).');
-  return normalizarFuente(row, columnas);
+  // Con el cierre que registró el técnico en ServiceMET (fase C), si lo hay.
+  return { ...normalizarFuente(row, columnas), ...await campo.cierreDeCampo(codigo) };
 };
 
 const leerInforme = async (tipo, codigo, request = getPool().request(), { bloquear = false } = {}) => {
@@ -103,6 +106,8 @@ const mapDetalle = ({ tipo, codigo, fuente, informe, fotos, historial, columnas,
       orden: foto.orden,
       descripcion: foto.descripcion || null,
       nombre: foto.nombre || null,
+      // Campo de la inspección del que sale una foto de campo (ServiceMET).
+      campo: campo.deNombre(foto.nombre)?.campo || null,
       url: dataUrl(foto.tipo, foto.contenido),
       subidoPor: nombre(foto.subido_por),
       subidoEn: iso(foto.subido_en),
@@ -192,8 +197,13 @@ const getInformeConsulta = async (tipo, codigo, informe, columnas) => {
     tipo, codigo, fuente, informe: emitido, fotos, historial: [], columnas, nombres: new Map(),
     editar: false, copias: copias.filter(item => item.revision <= revision),
   });
+  const { etapa, entrega, entregas } = await seguimientoDe(informe);
   return {
     ...detalle,
+    etapa,
+    entrega,
+    entregaAnterior: null,
+    entregas,
     consulta: true,
     trazabilidad: {
       creadoPor: null,
@@ -206,6 +216,18 @@ const getInformeConsulta = async (tipo, codigo, informe, columnas) => {
     fotos: detalle.fotos.map(foto => ({ ...foto, subidoPor: null })),
     validacion: { estado: 'APROBADO', enviadaPor: null, enviadaEn: null, resueltaPor: null, resueltaEn: null, observacion: null },
   };
+};
+
+/**
+ * Fotos de campo que envió ServiceMET y si ya están en el informe (también
+ * las que el área quitó: no se vuelven a ofrecer).
+ */
+const resumenFotosCampo = async (codigo, informe) => {
+  const fotosCampo = await campo.fotosDeCampo(codigo);
+  if (fotosCampo.length === 0 || !informe) return campo.resumenFotosCampo(fotosCampo, []);
+  const result = await getPool().request().input('id', sql.Int, informe.id).query(`
+    SELECT nombre FROM dbo.ST_INFORMES_FOTOS WHERE informe_id = @id AND nombre LIKE N'servicemet-%';`);
+  return campo.resumenFotosCampo(fotosCampo, result.recordset.map(row => row.nombre));
 };
 
 const getInforme = async (tipo, codigo, user) => {
@@ -244,7 +266,18 @@ const getInforme = async (tipo, codigo, user) => {
     informe?.validacion_enviada_por, informe?.validacion_resuelta_por,
     ...fotos.map(foto => foto.subido_por),
   ]);
-  return mapDetalle({ tipo, codigo, fuente, informe: informeVisible, fotos, historial, columnas, nombres, editar: actor.editar, aprobar: actor.aprobar, copias });
+  const detalle = mapDetalle({ tipo, codigo, fuente, informe: informeVisible, fotos, historial, columnas, nombres, editar: actor.editar, aprobar: actor.aprobar, copias });
+  const [seguimiento, fotosCampo] = await Promise.all([seguimientoDe(informe), resumenFotosCampo(codigo, informe)]);
+  // Etapa del seguimiento y entrega al cliente de la revisión vigente (migración 042).
+  return {
+    ...detalle,
+    ...seguimiento,
+    fotosCampo,
+    acciones: {
+      ...detalle.acciones,
+      entregar: Boolean(actor.editar && seguimiento.entregas && ['EMITIDO', 'EN_REVISION'].includes(informe?.estado)),
+    },
+  };
 };
 
 /** Una revisión emitida tal como se entregó, para verla, imprimirla o guardarla en PDF. */
@@ -260,7 +293,7 @@ const getRevision = async (tipo, codigo, revision) => {
     const request = getPool().request().input('informe', sql.Int, informe.id);
     ids.forEach((id, index) => request.input(`f${index}`, sql.Int, id));
     const result = await request.query(`
-      SELECT id, tipo, contenido FROM dbo.ST_INFORMES_FOTOS
+      SELECT id, tipo, contenido, nombre FROM dbo.ST_INFORMES_FOTOS
       WHERE informe_id = @informe AND id IN (${ids.map((_, index) => `@f${index}`).join(', ')});`);
     contenidos = new Map(result.recordset.map(row => [row.id, row]));
   }
@@ -275,7 +308,11 @@ const getRevision = async (tipo, codigo, revision) => {
     datos: copia.datos,
     fotos: copia.fotos
       .filter(foto => contenidos.has(foto.id))
-      .map(foto => ({ ...foto, url: dataUrl(contenidos.get(foto.id).tipo, contenidos.get(foto.id).contenido) })),
+      .map(foto => ({
+        ...foto,
+        campo: campo.deNombre(contenidos.get(foto.id).nombre)?.campo || null,
+        url: dataUrl(contenidos.get(foto.id).tipo, contenidos.get(foto.id).contenido),
+      })),
     motivo: copia.motivo,
     emitidoPor: copia.emitidoPor,
     emitidoEn: copia.emitidoEn,
