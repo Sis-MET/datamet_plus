@@ -1,5 +1,10 @@
 # Guía de Despliegue en Windows Server (Node.js + SQL Server)
 
+> **Servidor nuevo con Windows 11 o actualización desde una PC sin Git en el servidor:** usar
+> [Instalar DataMET+ y ServiceMET en un equipo con Windows 11](deploy/servidor/README.md). Un
+> script arma una carpeta con Node.js, las dos aplicaciones, sus dependencias y PM2, y un
+> instalador la pone en marcha. Esta guía describe el procedimiento manual.
+
 Esta guía detalla los pasos para levantar DataMET+ en un servidor Windows o Windows Server con Node.js y SQL Server instalados. La API de Express también sirve la aplicación compilada (`backend/dist`), así que un solo proceso atiende ambas.
 
 Para el HTTPS privado de DataMET+ en `192.168.1.5:3000`, con `datamet.lenash.dev` y acceso por oficina/OpenVPN, seguir [HTTPS de oficina](docs/https-oficina.md). Incluye el proxy, la validación DNS del certificado, el DNS de la VPN y la configuración del frontend.
@@ -10,10 +15,11 @@ Antes de copiar el código, debes asegurarte de que el servidor tenga instaladas
 
 ### A. Instalar Node.js
 1. Visita la página oficial: [nodejs.org](https://nodejs.org/).
-2. Descarga la versión **LTS** (Recomendada para la mayoría de usuarios).
-3. Ejecuta el instalador. Asegúrate de marcar la opción que dice *"Automatically install the necessary tools..."* (esto instalará Python y Chocolatey, útiles si alguna librería de Node necesita compilarse en Windows, como `bcrypt`).
-4. Al finalizar, abre una consola (CMD o PowerShell) y verifica:
+2. Descarga la versión **LTS** de Node.js 26 (soporte hasta abril de 2029).
+3. Ejecuta el instalador. No hace falta marcar *"Automatically install the necessary tools..."*: `bcrypt` trae su binario para Windows de 64 bits.
+4. Desde Node.js 25 el instalador ya no incluye Corepack. Abre una consola y ejecútalo una vez:
    ```cmd
+   npm install -g corepack
    node -v
    corepack pnpm -v
    ```

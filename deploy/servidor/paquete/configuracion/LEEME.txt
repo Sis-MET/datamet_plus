@@ -1,0 +1,12 @@
+Aquí van los archivos privados del servidor anterior. RECOLECTAR.cmd los reúne
+solo; si los copia a mano, use exactamente estos nombres:
+
+  datamet.env                  backend\.env de DataMET+
+  servicemet.env               backend\.env de ServiceMET
+  tls\servicemet-api.pfx       certificado HTTPS de ServiceMET
+
+El certificado tiene que ser el MISMO del servidor anterior: la app de los
+teléfonos reconoce solo ese.
+
+Contienen contraseñas. No los envíe por correo ni por chat y, cuando el
+servidor nuevo funcione, borre esta copia.

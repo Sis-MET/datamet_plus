@@ -4,6 +4,9 @@
   "description": "API de DataMET+ (Node.js, Express y SQL Server)",
   "main": "src/server.js",
   "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=26"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",

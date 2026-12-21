@@ -1,0 +1,9 @@
+{
+  "name": "metrica-servidor-pm2",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PM2 del servidor: se instala dentro del paquete para no depender de Internet ni de npm en el servidor.",
+  "dependencies": {
+    "pm2": "7.1.4"
+  }
+}
