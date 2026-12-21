@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle, AlertOctagon, ArrowLeft, BadgeCheck, Calculator, Eye, FilePenLine, FileText, FileUp, History, Info, Loader2, Send, Sigma, Undo2,
+  AlertCircle, AlertOctagon, ArrowLeft, BadgeCheck, Calculator, Eye, FilePenLine, FileText, FileUp, History, Info, Loader2, Lock, Send, Sigma, Undo2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '../../../../shared/utils/cn';
@@ -53,7 +53,7 @@ function EstadoPanel({ data, pendientes, onAccion, onIr }) {
             <ToneBadge tone={estado.tone}>{estado.label}</ToneBadge>
             {vigente && <span className="text-[12.5px] text-fg-muted">Vigente: emisión {String(vigente.emision).padStart(2, '0')}, firmada el {vigente.firmaFecha}</span>}
           </div>
-          <p className="mt-2 text-fg-muted">{estado.descripcion} Los datos de ServiceMET no se modifican: las correcciones quedan en el registro con su historial.</p>
+          <p className="mt-2 text-fg-muted">{estado.descripcion} Los datos que registró el técnico en ServiceMET no se editan en DataMET+.</p>
           {r?.enviadoPor && data.estado !== 'BORRADOR' && <p className="mt-1 text-xs text-fg-muted">Enviado por {r.enviadoPor} · {formatDate(r.enviadoEn?.slice(0, 10))}</p>}
           {r?.revisadoPor && ['APROBADO', 'OBSERVADO', 'AUTORIZADO', 'EMITIDO'].includes(data.estado) && (
             <p className="mt-1 text-xs text-fg-muted">Revisado por {r.revisadoPor} · {formatDate(r.revisadoEn?.slice(0, 10))}</p>
@@ -323,6 +323,14 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
         <div className="flex min-w-0 flex-col gap-4">
           {tab === 'datos' && (
             <>
+              <p className="flex items-start gap-2 text-[12.5px] leading-relaxed text-fg-muted">
+                <Lock className="mt-0.5 h-3.5 w-3.5 flex-none" aria-hidden="true" />
+                <span>
+                  Datos tal como los registró el técnico en ServiceMET{data.versiones > 1 ? ` (la última de las ${data.versiones} veces que se enviaron)` : ''}.
+                  No se editan aquí: si hay un error, el técnico lo corrige en ServiceMET y lo vuelve a enviar. El laboratorio solo define la clase del
+                  instrumento, las tolerancias del cliente por rango y el anexo.
+                </span>
+              </p>
               <IndiceSecciones porSeccion={porSeccion} />
               <SeccionesRegistro
                 data={data}

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { AlertOctagon, AlertTriangle, Info, Pencil, Plus, RotateCcw, Trash2, Wand2 } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, Info, Pencil, Plus, Trash2, Wand2 } from 'lucide-react';
 import { cn } from '../../../../shared/utils/cn';
 import { formatDate } from '../../domain/format';
 import {
@@ -8,11 +8,9 @@ import {
 import { CLASES_INSTRUMENTO, camposDeSeccion, columnasDeSeccion, etiquetaColumna, opcionesDeColumna } from '../../domain/registro';
 import { diferenciasExcentricidad, esquemaExcentricidad } from '../../domain/excentricidad';
 import { DiagramaExcentricidad } from '../DiagramaExcentricidad';
-import { Dropdown } from '../Dropdown';
 import { ToneBadge } from '../primitives';
 
 const ICONOS = { error: AlertOctagon, aviso: AlertTriangle, info: Info };
-const NUMERICOS = new Set(['decimal', 'entero']);
 
 /** Valor para decidir qué filas mostrar: número si se puede leer, si no el texto. */
 const comoValor = (texto) => {
@@ -43,95 +41,172 @@ function Avisos({ avisos }) {
   );
 }
 
-/** Lo que dice ServiceMET bajo un dato corregido, con «Restaurar». */
-function Original({ original, editable, onRestaurar }) {
+/** ¿Hay un dato? ServiceMET manda 0 o vacío cuando no lo hay. */
+const conDato = (texto) => {
+  const valor = comoValor(texto);
+  return valor !== null && valor !== 0;
+};
+
+/** Texto de un dato: la etiqueta de la lista cuando ServiceMET lo elige de una. */
+const textoDe = (columna, texto) => {
+  if (!texto) return '';
+  const opcion = opcionesDeColumna(columna, texto)?.find(o => o.value === texto);
+  return opcion && !opcion.label.endsWith('(como está)') ? opcion.label : texto;
+};
+
+// Datos largos que ocupan toda la fila de la ficha.
+const ANCHOS = new Set(['observaciones', 'cargas_pesas']);
+// Datos sueltos en la unidad de la balanza.
+const CARGAS = new Set(['carga']);
+// Secciones cuyas tablas van en la unidad de la balanza.
+const EN_UNIDAD = new Set(['instrumento', 'ajuste', 'excentricidad', 'errores']);
+
+/**
+ * Un dato tal como lo registró el técnico. Si el registro tiene una corrección
+ * guardada en DataMET+ (de antes de que los datos de ServiceMET dejaran de
+ * editarse), se marca y se dice lo que envió ServiceMET.
+ */
+function Valor({ columna, editor, enTabla = false }) {
+  const e = editor.estado(columna);
+  const texto = textoDe(columna, e.valor);
+  if (!e.distinto) return texto || <span className="font-normal text-fg-subtle">—</span>;
+  const original = textoDe(columna, e.original) || 'vacío';
   return (
-    <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11.5px] text-fg-muted">
-      <span>ServiceMET: <span className="font-medium text-fg">{original || 'vacío'}</span></span>
-      {editable && (
-        <button type="button" onClick={onRestaurar} className="inline-flex items-center gap-1 font-medium text-info underline-offset-4 hover:underline">
-          <RotateCcw className="h-3 w-3" aria-hidden="true" /> Restaurar
-        </button>
+    <span className="inline-flex items-center gap-1.5" title={`Corregido en DataMET+. En ServiceMET: ${original}`}>
+      {texto || '—'}
+      {enTabla
+        ? <span className="cc-corregido-punto"><span className="sr-only">(corregido; en ServiceMET: {original})</span></span>
+        : <span className="cc-corregido">corregido</span>}
+    </span>
+  );
+}
+
+/** Ficha de los datos sueltos de una sección: etiqueta y valor, sin campos. */
+function Ficha({ columnas, editor, unidad }) {
+  return (
+    <dl className="cc-ficha">
+      {columnas.map((columna) => {
+        const e = editor.estado(columna);
+        return (
+          <div key={columna} className={cn('cc-ficha-dato', ANCHOS.has(columna) && 'cc-ficha-ancho')}>
+            <dt>{etiquetaColumna(columna)}</dt>
+            <dd>
+              <Valor columna={columna} editor={editor} />
+              {CARGAS.has(columna) && unidad && conDato(e.valor) && <span className="ml-1 font-normal text-fg-muted">{unidad}</span>}
+            </dd>
+            {e.distinto && <dd className="cc-ficha-original">En ServiceMET: {textoDe(columna, e.original) || 'vacío'}</dd>}
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+/** Tabla de datos repetidos (rangos, lecturas, puntos…): solo las filas con datos. */
+function TablaDatos({ tabla, editor, unidad }) {
+  const filas = tabla.filas.filter(f => f.celdas.some(c => conDato(editor.valor(c))));
+  return (
+    <div className="cc-tabla-bloque">
+      <p className="cc-tabla-titulo">
+        <span>{tabla.titulo}</span>
+        {unidad && filas.length > 0 && <span className="cc-tabla-unidad">en {unidad}</span>}
+      </p>
+      {filas.length > 0 ? (
+        <div className="overflow-x-auto">
+          <table className="cc-tabla">
+            <thead>
+              <tr>
+                <th scope="col"><span className="sr-only">Fila</span></th>
+                {tabla.columnas.map(c => <th key={c} scope="col">{c}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map(fila => (
+                <tr key={fila.etiqueta}>
+                  <th scope="row">{fila.etiqueta}</th>
+                  {fila.celdas.map(c => <td key={c}><Valor columna={c} editor={editor} enTabla /></td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="cc-vacio">ServiceMET no envió datos.</p>
       )}
-    </p>
+    </div>
+  );
+}
+
+/** Las pruebas de repetibilidad lado a lado: carga y lecturas de cada una. */
+function Repetibilidad({ tablas, editor, unidad }) {
+  const pruebas = tablas
+    .map((tabla, i) => ({ tabla, n: i + 1, filas: tabla.filas.filter(f => f.celdas.some(c => conDato(editor.valor(c)))) }))
+    .filter(p => p.filas.length > 0 || conDato(editor.valor(p.tabla.cabecera)));
+  if (!pruebas.length) return <p className="cc-vacio">ServiceMET no envió datos.</p>;
+  return (
+    <div className="cc-pruebas">
+      {pruebas.map(({ tabla, n, filas }) => (
+        <div key={tabla.titulo} className="min-w-0">
+          <p className="cc-tabla-titulo">
+            <span>Prueba {n}</span>
+            <span className="cc-tabla-unidad">
+              carga <span className="font-semibold text-fg"><Valor columna={tabla.cabecera} editor={editor} /></span> {unidad}
+            </span>
+          </p>
+          <table className="cc-tabla">
+            <thead>
+              <tr>
+                <th scope="col">Lectura</th>
+                {tabla.columnas.map(c => <th key={c} scope="col">{c}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {filas.map(fila => (
+                <tr key={fila.etiqueta}>
+                  <th scope="row">{fila.etiqueta.replace('Lectura ', '')}</th>
+                  {fila.celdas.map(c => <td key={c}><Valor columna={c} editor={editor} enTabla /></td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ))}
+    </div>
   );
 }
 
 /**
- * Un dato de ServiceMET corregible en el lugar: el valor actual (con lo que
- * se escribió y aún no se guarda) y, si difiere, el de ServiceMET.
+ * Los patrones que anotó el técnico, cada uno con lo que DataMET+ sabe de él:
+ * su estado, el certificado vigente y si sus valores están verificados.
  */
-function Campo({ columna, etiqueta, editor, editable, columnas, compacto = false }) {
-  const id = useId();
-  const e = editor.estado(columna);
-  const opciones = opcionesDeColumna(columna, e.valor);
-  const nombre = etiqueta || etiquetaColumna(columna);
-  const marca = cn(e.distinto && 'cc-campo-corregido', e.pendiente && 'cc-campo-pendiente');
-  let control;
-  if (!editable) {
-    control = <p className={cn('min-h-[20px] break-words font-medium text-fg tabular-nums', compacto ? 'text-[12.5px]' : 'text-[13px]')}>{e.valor || '—'}</p>;
-  } else if (opciones) {
-    control = (
-      <div className={cn('rounded-xl', marca)}>
-        <Dropdown id={id} ariaLabel={nombre} value={e.valor} onChange={texto => editor.cambiar(columna, texto)} options={opciones} size={compacto ? 'sm' : 'md'} />
-      </div>
-    );
-  } else {
-    control = (
-      <input
-        id={id}
-        value={e.valor}
-        onChange={event => editor.cambiar(columna, event.target.value)}
-        aria-label={nombre}
-        inputMode={NUMERICOS.has(columnas?.[columna]?.tipo) ? 'decimal' : undefined}
-        autoComplete="off"
-        // A la altura de las listas desplegables (Dropdown md, h-11) para que la fila quede pareja.
-        className={cn('field font-medium tabular-nums', compacto ? 'h-9 rounded-lg px-2.5 text-[13px]' : 'h-11', marca)}
-      />
-    );
-  }
+function Patrones({ editor, m }) {
+  const clave = texto => String(texto ?? '').trim().toUpperCase();
+  const conocidos = [
+    ...m.patrones.juegos.map(p => ({ ...p, tipo: 'Pesas' })),
+    ...m.patrones.ambiente.map(p => ({ ...p, tipo: 'Termohigrómetro' })),
+  ];
+  const filas = [1, 2, 3, 4, 5, 6, 7]
+    .map(i => ({ i, codigo: editor.valor(`equipo${i}`) }))
+    .filter(f => conDato(f.codigo))
+    .map(f => ({ ...f, patron: conocidos.find(p => clave(p.original) === clave(f.codigo)) }));
+  if (!filas.length) return <p className="cc-vacio">ServiceMET no envió patrones.</p>;
   return (
-    <div className="min-w-0">
-      {!compacto && <label htmlFor={id} className="mb-1 block text-[12px] text-fg-muted">{nombre}</label>}
-      {control}
-      {e.distinto && <Original original={e.original} editable={editable} onRestaurar={() => editor.restaurar(columna)} />}
-    </div>
-  );
-}
-
-/** Tabla de datos repetidos (puntos, lecturas, rangos…) editable celda por celda. */
-function TablaEditable({ tabla, editor, editable, columnas }) {
-  return (
-    <div className="mt-4">
-      <p className="mb-2 text-[12.5px] font-semibold text-fg">{tabla.titulo}</p>
-      {tabla.cabecera && (
-        <div className="mb-2 max-w-[220px]">
-          <Campo columna={tabla.cabecera} etiqueta="Carga" editor={editor} editable={editable} columnas={columnas} />
-        </div>
-      )}
-      <div className="overflow-x-auto rounded-xl border border-line">
-        <table className="w-full border-collapse text-[13px]">
-          <thead className="bg-surface-2/60">
-            <tr className="text-[11.5px] text-fg-muted">
-              <th className="px-2.5 py-2 text-left font-semibold"> </th>
-              {tabla.columnas.map(c => <th key={c} className="px-2 py-2 text-left font-semibold">{c}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {tabla.filas.map(fila => (
-              <tr key={fila.etiqueta} className="border-t border-line align-top">
-                <td className="whitespace-nowrap px-2.5 py-2 text-[12px] text-fg-muted">{fila.etiqueta}</td>
-                {fila.celdas.map(columna => (
-                  <td key={columna} className="min-w-[96px] px-1.5 py-1">
-                    <Campo compacto columna={columna} editor={editor} editable={editable} columnas={columnas} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <ul className="cc-patrones">
+      {filas.map(({ i, patron }) => {
+        const cantidad = editor.valor(`cantidad${i}`);
+        return (
+          <li key={i}>
+            <span className="font-mono text-[13px] font-semibold text-fg"><Valor columna={`equipo${i}`} editor={editor} /></span>
+            <span className="text-[12px] text-fg-muted">{patron?.tipo || (i <= 5 ? 'Pesas' : 'Termohigrómetro')}{conDato(cantidad) && <> · {cantidad} {Number(cantidad.replace(',', '.')) === 1 ? 'pieza' : 'piezas'}</>}</span>
+            {patron && <ToneBadge tone={ESTADO_PATRON[patron.estado]?.tone || 'neutral'}>{ESTADO_PATRON[patron.estado]?.label || patron.estado}</ToneBadge>}
+            <span className="text-[12px] text-fg-muted">
+              {!patron ? 'No está registrado en DataMET+' : patron.certificado ? `Certificado ${patron.certificado.numero || 'sin número'} · ${formatDate(patron.certificado.fecha)}` : 'Sin certificado vigente'}
+            </span>
+            {patron?.valores && <ToneBadge tone={VALORES_PATRON[patron.valores].tone}>{VALORES_PATRON[patron.valores].label}</ToneBadge>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -140,7 +215,7 @@ function Datos({ filas }) {
   const visibles = filas.filter(Boolean);
   if (!visibles.length) return null;
   return (
-    <dl className="grid gap-x-6 gap-y-2.5 rounded-xl bg-surface-2/50 px-3.5 py-3 sm:grid-cols-2">
+    <dl className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-6 gap-y-2.5 rounded-xl bg-surface-2/50 px-3.5 py-3">
       {visibles.map(([etiqueta, valor]) => (
         <div key={etiqueta} className="min-w-0">
           <dt className="text-[11.5px] text-fg-muted">{etiqueta}</dt>
@@ -180,46 +255,65 @@ function ClaseSugerida({ calculo, editor, editable, unidad }) {
   );
 }
 
-/** Clase del instrumento con su origen, en el lugar. */
+/**
+ * Clase del instrumento con su origen: la define el laboratorio (ServiceMET no
+ * la registra) y hace falta para el emp NB 23001.
+ */
 function Clase({ editor, editable, origenes, calculo, unidad }) {
   const id = useId();
   const clase = editor.clase;
   if (!editable) {
     return (
-      <div>
-        <p className="mb-1 text-[12px] text-fg-muted">Clase del instrumento</p>
-        <p className="text-[13px] font-medium text-fg">{clase?.valor ? `${clase.valor} (${origenes?.[clase.origen] || clase.origen})` : 'No declarada: se usa la que pida el cliente'}</p>
+      <div className="cc-decision">
+        <h4 className="cc-decision-titulo">Clase del instrumento</h4>
+        <p className="mt-1 text-[13.5px] font-semibold text-fg">
+          {clase?.valor ? `Clase ${clase.valor}` : 'No declarada'}
+          <span className="ml-2 text-[12px] font-normal text-fg-muted">
+            {clase?.valor ? origenes?.[clase.origen] || clase.origen : 'se usa la que pida el cliente'}
+          </span>
+        </p>
         <ClaseSugerida calculo={calculo} editor={editor} editable={false} unidad={unidad} />
       </div>
     );
   }
   return (
-    <>
-    <div className={cn('grid gap-3 sm:grid-cols-2', editor.clasePendiente && 'cc-campo-pendiente rounded-xl')}>
-      <div>
-        <label htmlFor={`${id}-c`} className="mb-1 block text-[12px] text-fg-muted">Clase del instrumento</label>
-        <Dropdown
-          id={`${id}-c`}
-          ariaLabel="Clase del instrumento"
-          value={clase?.valor || ''}
-          onChange={valor => editor.cambiarClase(valor ? { valor, origen: clase?.origen || null } : null)}
-          options={[{ value: '', label: 'No declarada' }, ...CLASES_INSTRUMENTO.map(c => ({ value: c, label: `Clase ${c}` }))]}
-        />
+    <div className={cn('cc-decision', editor.clasePendiente && 'cc-campo-pendiente')}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h4 className="cc-decision-titulo" id={`${id}-t`}>Clase del instrumento</h4>
+        <p className="text-[11.5px] text-fg-muted">La define el laboratorio: ServiceMET no la registra.</p>
       </div>
-      <div>
-        <label htmlFor={`${id}-o`} className="mb-1 block text-[12px] text-fg-muted">De dónde sale</label>
-        <Dropdown
-          id={`${id}-o`}
-          ariaLabel="Origen de la clase"
-          value={clase?.origen || ''}
-          onChange={origen => editor.cambiarClase({ valor: clase?.valor, origen: origen || null })}
-          options={[{ value: '', label: 'Elegir' }, ...Object.entries(origenes || {}).map(([value, label]) => ({ value, label }))]}
-          disabled={!clase?.valor}
-        />
+      <div role="radiogroup" aria-labelledby={`${id}-t`} className="mt-2.5 flex flex-wrap gap-1.5">
+        {['', ...CLASES_INSTRUMENTO].map(valor => (
+          <label key={valor || 'ninguna'} className={cn('cc-opcion', valor && 'min-w-[46px] justify-center')}>
+            <input
+              type="radio"
+              name={`${id}-clase`}
+              className="sr-only"
+              checked={(clase?.valor || '') === valor}
+              onChange={() => editor.cambiarClase(valor ? { valor, origen: clase?.origen || null } : null)}
+            />
+            {valor || 'Sin declarar'}
+          </label>
+        ))}
       </div>
+      <p className="mb-1.5 mt-3 text-[12px] text-fg-muted" id={`${id}-o`}>De dónde sale</p>
+      <div role="radiogroup" aria-labelledby={`${id}-o`} className="flex flex-wrap gap-1.5">
+        {Object.entries(origenes || {}).map(([valor, etiqueta]) => (
+          <label key={valor} className="cc-opcion cc-opcion-chica">
+            <input
+              type="radio"
+              name={`${id}-origen`}
+              className="sr-only"
+              checked={clase?.origen === valor}
+              disabled={!clase?.valor}
+              onChange={() => editor.cambiarClase({ valor: clase?.valor, origen: valor })}
+            />
+            {etiqueta}
+          </label>
+        ))}
+      </div>
+      <ClaseSugerida calculo={calculo} editor={editor} editable unidad={unidad} />
     </div>
-    <ClaseSugerida calculo={calculo} editor={editor} editable unidad={unidad} />
-    </>
   );
 }
 
@@ -236,25 +330,32 @@ function ToleranciasCliente({ editor, editable, criterio, unidad }) {
   const leer = texto => Number(String(texto ?? '').trim().replace(',', '.'));
   const toleranciaMal = f => String(f.tolerancia).trim() !== '' && !(leer(f.tolerancia) > 0);
   const hastaMal = f => String(f.hasta).trim() !== '' && !(leer(f.hasta) > 0);
-  // Con lo que se está editando, no solo con lo guardado: emp vacío = NB 23001, como en ServiceMET.
-  const empTexto = editor.estado('emp');
-  const empSin = String(empTexto.valor ?? '').trim().toLowerCase();
-  const usaNB = !empTexto.pendiente ? criterio.empNB23001
-    : empSin === '' || empSin.startsWith('s') || empSin.includes('nb') ? true
-      : empSin === 'no' ? false : criterio.empNB23001;
-  const indicar = editor.estado('indicar');
-  const porcentaje = indicar.pendiente ? leer(indicar.valor) : criterio.toleranciaCliente;
   let manda = null;
-  if (usaNB) manda = 'Hoy se usa el emp NB 23001: estos rangos no cuentan.';
-  else if (porcentaje > 0) manda = `Hoy se usa el ${numero(porcentaje)} % de la carga: estos rangos no cuentan.`;
-  if (!editable && !filas.length) return null;
+  if (criterio.empNB23001) manda = 'Hoy se usa el emp NB 23001: estos rangos no cuentan.';
+  else if (criterio.toleranciaCliente > 0) manda = `Hoy se usa el ${numero(criterio.toleranciaCliente)} % de la carga: estos rangos no cuentan.`;
+  if (!editable) {
+    if (!filas.length) return null;
+    return (
+      <div className="cc-decision">
+        <h4 className="cc-decision-titulo">Tolerancia del cliente por rango</h4>
+        <ul className="mt-1.5 flex flex-col gap-0.5 text-[13px] tabular-nums text-fg">
+          {filas.map((f, i) => (
+            <li key={i}>
+              {f.hasta ? `Hasta ${f.hasta} ${unidad}` : 'En adelante'}: <span className="font-semibold">± {f.tolerancia} {f.en === 'D' ? 'd' : unidad}</span>
+            </li>
+          ))}
+        </ul>
+        {manda && <p className="mt-1.5 text-[12px] text-fg-muted">{manda}</p>}
+      </div>
+    );
+  }
   return (
-    <div className={cn('rounded-xl bg-surface-2/50 px-3.5 py-3', editor.toleranciasPendientes && 'cc-campo-pendiente')}>
-      <p className="text-[12.5px] font-semibold text-fg">Tolerancia del cliente por rango</p>
+    <div className={cn('cc-decision', editor.toleranciasPendientes && 'cc-campo-pendiente')}>
+      <h4 className="cc-decision-titulo">Tolerancia del cliente por rango</h4>
       <p className="mt-0.5 text-[12px] text-fg-muted">
         Valor (±) que pide el cliente hasta cada carga, en {unidad || 'la unidad de la balanza'} o en divisiones d del rango de la carga (por ejemplo, 1 d en todo el rango:
         una sola fila «en adelante» con ± 1 d). El último rango puede quedar «en adelante». Es un dato del cliente y se marca así en el certificado.
-        La regla de decisión (simple o conservadora) se elige arriba.
+        La regla de decisión (simple o conservadora) es la que registró el técnico, arriba.
         {manda ? ` ${manda}` : ''}
       </p>
       {filas.length > 0 && (
@@ -265,7 +366,6 @@ function ToleranciasCliente({ editor, editable, criterio, unidad }) {
               <input
                 value={f.hasta}
                 onChange={e => cambiarFila(i, 'hasta', e.target.value)}
-                disabled={!editable}
                 inputMode="decimal"
                 placeholder="en adelante"
                 aria-label={`Rango ${i + 1}: hasta`}
@@ -275,7 +375,6 @@ function ToleranciasCliente({ editor, editable, criterio, unidad }) {
               <input
                 value={f.tolerancia}
                 onChange={e => cambiarFila(i, 'tolerancia', e.target.value)}
-                disabled={!editable}
                 inputMode="decimal"
                 aria-label={`Rango ${i + 1}: tolerancia`}
                 className={cn('field h-9 w-24 rounded-lg px-2.5 text-[13px] tabular-nums', toleranciaMal(f) && 'field-invalid')}
@@ -283,23 +382,20 @@ function ToleranciasCliente({ editor, editable, criterio, unidad }) {
               <select
                 value={f.en === 'D' ? 'D' : 'MASA'}
                 onChange={e => cambiarFila(i, 'en', e.target.value)}
-                disabled={!editable}
                 aria-label={`Rango ${i + 1}: unidad de la tolerancia`}
                 className="field h-9 w-20 rounded-lg px-2 text-[13px]"
               >
                 <option value="MASA">{unidad || 'masa'}</option>
                 <option value="D">d</option>
               </select>
-              {editable && (
-                <button type="button" onClick={() => quitar(i)} aria-label={`Quitar el rango ${i + 1}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-2 hover:text-fg">
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </button>
-              )}
+              <button type="button" onClick={() => quitar(i)} aria-label={`Quitar el rango ${i + 1}`} className="flex h-8 w-8 items-center justify-center rounded-lg text-fg-muted hover:bg-surface-2 hover:text-fg">
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
           ))}
         </div>
       )}
-      {editable && filas.length < 5 && (
+      {filas.length < 5 && (
         <button type="button" onClick={agregar} className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-info hover:underline">
           <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Agregar rango
         </button>
@@ -332,23 +428,6 @@ function contexto(id, { data, m, unidad, onPuntosAcordados, puedeAcordar, editab
         ]}
         />
       );
-    case 'patrones': {
-      const patrones = [...m.patrones.juegos.map(p => ({ ...p, tipo: 'Pesas' })), ...m.patrones.ambiente.map(p => ({ ...p, tipo: 'Ambiente' }))];
-      if (!patrones.length) return null;
-      return (
-        <ul className="flex flex-col gap-1.5">
-          {patrones.map(p => (
-            <li key={`${p.tipo}-${p.original}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-surface-2/50 px-3.5 py-2 text-[12.5px]">
-              <span className="font-mono font-semibold text-fg">{p.original}</span>
-              <span className="text-fg-muted">{p.tipo}</span>
-              <ToneBadge tone={ESTADO_PATRON[p.estado]?.tone || 'neutral'}>{ESTADO_PATRON[p.estado]?.label || p.estado}</ToneBadge>
-              <span className="text-fg-muted">{p.certificado ? `${p.certificado.numero || 'Sin número'} · ${formatDate(p.certificado.fecha)}` : 'Sin certificado vigente'}</span>
-              {p.valores && <ToneBadge tone={VALORES_PATRON[p.valores].tone}>{VALORES_PATRON[p.valores].label}</ToneBadge>}
-            </li>
-          ))}
-        </ul>
-      );
-    }
     case 'ambiente':
       return (
         <Datos filas={m.lugar.inspeccion.map(item => [item.etiqueta, item.comentario ? `${item.valor || '—'} · ${item.comentario}` : item.valor])} />
@@ -395,8 +474,9 @@ function contexto(id, { data, m, unidad, onPuntosAcordados, puedeAcordar, editab
     case 'criterio':
       return (
         <div className="flex flex-col gap-3">
+        <h4 className="text-[12.5px] font-semibold text-fg">Lo que define el laboratorio</h4>
         <ToleranciasCliente editor={editor} editable={editable} criterio={m.criterio} unidad={unidad} />
-        <label className={cn('flex items-start gap-3 rounded-xl bg-surface-2/50 px-3.5 py-3', editable && 'cursor-pointer')}>
+        <label className={cn('cc-decision flex items-start gap-3', editable && 'cursor-pointer')}>
           <input
             type="checkbox"
             checked={data.datos.anexo === true}
@@ -410,7 +490,7 @@ function contexto(id, { data, m, unidad, onPuntosAcordados, puedeAcordar, editab
           </span>
         </label>
         {(data.datos.anexo === true || data.datos.usp === true) && (
-          <label className={cn('ml-7 flex items-start gap-3 rounded-xl bg-surface-2/50 px-3.5 py-3', editable && data.datos.anexo === true && 'cursor-pointer')}>
+          <label className={cn('cc-decision ml-7 flex items-start gap-3', editable && data.datos.anexo === true && 'cursor-pointer')}>
             <input
               type="checkbox"
               checked={data.datos.usp === true}
@@ -434,35 +514,44 @@ function contexto(id, { data, m, unidad, onPuntosAcordados, puedeAcordar, editab
   }
 }
 
-/** Una sección del registro: avisos, datos corregibles en el lugar y lo que DataMET+ interpreta. */
+/**
+ * Una sección del registro: sus avisos, los datos que registró el técnico (de
+ * solo lectura), lo que define el laboratorio y lo que DataMET+ interpreta.
+ */
 function Seccion({ meta, data, editor, editable, avisos, onPuntosAcordados, puedeAcordar, onAnexo, onUsp }) {
   const m = data.modelo;
+  const unidad = m.instrumento.unidad;
   const valores = Object.fromEntries(Object.keys(data.fuente).map(c => [c, comoValor(editor.valor(c))]));
   const campos = camposDeSeccion(meta.id, valores);
-  const columnas = columnasDeSeccion(campos);
-  const corregidos = columnas.filter(c => editor.estado(c).distinto).length;
+  const corregidos = columnasDeSeccion(campos).filter(c => editor.estado(c).distinto).length;
+  const extra = contexto(meta.id, { data, m, unidad, onPuntosAcordados, puedeAcordar, editable, onAnexo, onUsp, editor });
+  const tablas = meta.id === 'repetibilidad'
+    ? <Repetibilidad tablas={campos.tablas} editor={editor} unidad={unidad} />
+    : campos.tablas.map(tabla => <TablaDatos key={tabla.titulo} tabla={tabla} editor={editor} unidad={EN_UNIDAD.has(meta.id) ? unidad : null} />);
   return (
     <section id={`registro-${meta.id}`} aria-labelledby={`titulo-${meta.id}`} className="card scroll-mt-24 p-4 shadow-card sm:p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 id={`titulo-${meta.id}`} className="text-sm font-semibold text-fg">{meta.label}</h3>
         {corregidos > 0 && (
-          <span className="cal-badge cal-tone-info" title="Datos distintos de los que subió el técnico desde ServiceMET">
-            {corregidos} {corregidos === 1 ? 'dato corregido' : 'datos corregidos'}
+          <span className="cal-badge cal-tone-info" title="Valores que se corrigieron en DataMET+ cuando todavía se podía; junto a cada uno se ve lo que envió ServiceMET.">
+            {corregidos} {corregidos === 1 ? 'corregido' : 'corregidos'} en DataMET+
           </span>
         )}
       </div>
       <Avisos avisos={avisos} />
-      {campos.lista.length > 0 && (
-        <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-          {campos.lista.map(columna => <Campo key={columna} columna={columna} editor={editor} editable={editable} columnas={data.columnas} />)}
-        </div>
-      )}
-      {campos.clase && <div className="mt-4"><Clase editor={editor} editable={editable} origenes={data.origenesClase} calculo={data.calculo} unidad={m.instrumento.unidad} /></div>}
-      {campos.tablas.map(tabla => <TablaEditable key={tabla.titulo} tabla={tabla} editor={editor} editable={editable} columnas={data.columnas} />)}
-      {(() => {
-        const extra = contexto(meta.id, { data, m, unidad: m.instrumento.unidad, onPuntosAcordados, puedeAcordar, editable, onAnexo, onUsp, editor });
-        return extra ? <div className="mt-4">{extra}</div> : null;
-      })()}
+      <div className="flex flex-col gap-4">
+        {meta.id === 'patrones' && <Patrones editor={editor} m={m} />}
+        {campos.lista.length > 0 && <Ficha columnas={campos.lista} editor={editor} unidad={unidad} />}
+        {meta.id === 'excentricidad' && extra ? (
+          <div className="cc-par">{tablas}{extra}</div>
+        ) : (
+          <>
+            {meta.id !== 'patrones' && tablas}
+            {extra}
+          </>
+        )}
+        {campos.clase && <Clase editor={editor} editable={editable} origenes={data.origenesClase} calculo={data.calculo} unidad={unidad} />}
+      </div>
     </section>
   );
 }

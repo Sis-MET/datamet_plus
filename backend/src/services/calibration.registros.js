@@ -394,8 +394,20 @@ const getRegistro = async (codigo, user) => {
   };
 };
 
-/** Guarda correcciones y la clase. Solo en borrador u observado. */
+/**
+ * Los datos que registró el técnico en ServiceMET no se editan en DataMET+:
+ * si hay un error, se corrige en ServiceMET y se vuelve a enviar. Las
+ * correcciones que ya guardó un registro antiguo se conservan con su historial.
+ */
+const rechazarCorrecciones = (data) => {
+  if (data && data.columnas && typeof data.columnas === 'object' && Object.keys(data.columnas).length > 0) {
+    throw httpError(400, 'Los datos que registró el técnico en ServiceMET no se editan en DataMET+: si hay un error, se corrige en ServiceMET y se vuelve a enviar.');
+  }
+};
+
+/** Guarda lo que define el laboratorio (clase, tolerancias, piezas, anexo). Solo en borrador u observado. */
 const guardarRegistro = async (codigo, data, user) => {
+  rechazarCorrecciones(data);
   const persona = await personaCalibracion(user);
   if (!persona.editor) throw httpError(403, 'Solo el personal de Calibración elabora los registros.');
   const columnas = await columnasCalibracion();
@@ -412,7 +424,7 @@ const guardarRegistro = async (codigo, data, user) => {
     }
     const fuente = normalizarFuente(fila, columnas);
     const actuales = datosDe(registro?.datos);
-    const correcciones = planCorrecciones({ fuente, columnas, actuales: actuales.columnas, entrantes: data.columnas || {} });
+    const correcciones = planCorrecciones({ fuente, columnas, actuales: actuales.columnas, entrantes: {} });
     const clase = planClase(actuales.clase, data.clase);
     const unidad = String(correcciones.columnas.unidades ?? fuente.unidades ?? '').trim();
     const composiciones = planComposiciones(actuales.composiciones, data.composiciones, unidad);
@@ -591,6 +603,7 @@ module.exports = {
   textoComposicion,
   planClase,
   planCorrecciones,
+  rechazarCorrecciones,
   reabrirRegistro,
   retirarRegistro,
   revisarRegistro,

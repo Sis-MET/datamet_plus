@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  esEditable, huellaDe, permisosDe, planClase, planComposiciones, planCorrecciones, textoComposicion,
+  esEditable, huellaDe, permisosDe, planClase, planComposiciones, planCorrecciones, rechazarCorrecciones, textoComposicion,
 } = require('../src/services/calibration.registros');
 const { parse } = require('../src/services/calibration.validation');
 
@@ -169,4 +169,12 @@ test('huella: un registro enviado antes de los campos nuevos (USP, tolerancias) 
   // Pedido de la USP con su historial.
   assert.deepEqual(planUsp(false, true), { usp: true, cambio: { campo: 'usp', antes: 'No', despues: 'Sí' } });
   assert.deepEqual(planUsp(true, undefined), { usp: true, cambio: null });
+});
+
+test('los datos de ServiceMET no se editan: se rechaza cualquier corrección; lo del laboratorio sí pasa', () => {
+  assert.throws(() => rechazarCorrecciones({ columnas: { ind3: '100,4' } }), (error) => error.statusCode === 400 && /no se editan en DataMET\+/.test(error.message));
+  assert.doesNotThrow(() => rechazarCorrecciones({ columnas: {} }));
+  assert.doesNotThrow(() => rechazarCorrecciones({ clase: { valor: 'III', origen: 'DEDUCIDA' } }));
+  assert.doesNotThrow(() => rechazarCorrecciones({ tolerancias: [{ hasta: null, tolerancia: 0.1 }], anexo: true }));
+  assert.doesNotThrow(() => rechazarCorrecciones(undefined));
 });
