@@ -20,7 +20,10 @@ describe('certificados emitidos', () => {
     expect(filtrarEmitidos(certificados, { estado: 'VIGENTE' })).toHaveLength(1);
     expect(filtrarEmitidos(certificados, { anio: 2025 }).map(c => c.estado)).toEqual(['ANULADO']);
     expect(aniosDe(certificados)).toEqual([2026, 2025]);
-    expect(contarEstados(certificados)).toEqual({ TODOS: 3, VIGENTE: 1, POR_FIRMAR: 1, ANULADO: 1 });
+    expect(contarEstados(certificados)).toEqual({ TODOS: 3, VIGENTE: 1, POR_FIRMAR: 1, ANULADO: 1, SIN_ENTREGAR: 1 });
+    expect(filtrarEmitidos(certificados, { estado: 'SIN_ENTREGAR' }).map(c => c.estado)).toEqual(['VIGENTE']);
+    const entregado = certificados.map(c => (c.estado === 'VIGENTE' ? { ...c, entrega: { fecha: '2026-12-10', medio: 'CORREO' } } : c));
+    expect(contarEstados(entregado).SIN_ENTREGAR).toBe(0);
   });
 
   it('textos del instrumento y de la emisión', () => {

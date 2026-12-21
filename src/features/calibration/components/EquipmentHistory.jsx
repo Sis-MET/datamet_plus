@@ -32,7 +32,7 @@ function ReviewLine({ revisadoPor, revisadoEn, observaciones }) {
   return <p className="mt-0.5 text-xs text-warning">Sin revisar</p>;
 }
 
-function CertificateItem({ certificado, canEdit, puedeAnular, onCorregir, onAnular }) {
+function CertificateItem({ certificado, canEdit, puedeAnular, onCorregir, onAnular, onVerDatos }) {
   const { vigente, anulado } = certificado;
   const registro = certificado.origen === 'EXTERNO' && !certificado.registradoPor
     ? 'Registrado fuera del módulo'
@@ -69,10 +69,14 @@ function CertificateItem({ certificado, canEdit, puedeAnular, onCorregir, onAnul
           {certificado.motivoAnulacion ? `: ${certificado.motivoAnulacion}` : ''}
         </p>
       )}
-      {vigente && canEdit && (
+      {((onVerDatos && certificado.id != null) || (vigente && canEdit)) && (
         <div className="mt-2.5 flex gap-4">
-          <button type="button" onClick={onCorregir} className={linkButton}>Corregir</button>
-          {puedeAnular && (
+          {/* Los datos de cualquier certificado registrado: los anteriores también. */}
+          {onVerDatos && certificado.id != null && (
+            <button type="button" onClick={() => onVerDatos(certificado)} className={linkButton}>Ver datos</button>
+          )}
+          {vigente && canEdit && <button type="button" onClick={onCorregir} className={linkButton}>Corregir</button>}
+          {vigente && canEdit && puedeAnular && (
             <button type="button" onClick={onAnular} className={cn(linkButton, 'text-danger decoration-danger/30 hover:decoration-danger')}>
               Anular
             </button>
@@ -84,7 +88,7 @@ function CertificateItem({ certificado, canEdit, puedeAnular, onCorregir, onAnul
 }
 
 /** Historial del equipo dentro de su ficha. */
-export function EquipmentHistory({ historial, loading, error, canEdit, onCorregir, onAnular }) {
+export function EquipmentHistory({ historial, loading, error, canEdit, onCorregir, onAnular, onVerDatos }) {
   if (!historial && loading) {
     return (
       <div className="flex items-center gap-2 py-4 text-[13px] text-fg-muted" role="status">
@@ -116,6 +120,7 @@ export function EquipmentHistory({ historial, loading, error, canEdit, onCorregi
                 puedeAnular={puedeAnular}
                 onCorregir={onCorregir}
                 onAnular={() => onAnular(anterior)}
+                onVerDatos={onVerDatos}
               />
             ))}
           </ul>

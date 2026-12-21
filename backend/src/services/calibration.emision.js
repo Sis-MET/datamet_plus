@@ -21,6 +21,7 @@ const { actorName, clean, httpError, withTransaction } = require('./calibration.
 const { crearArchivo, validarPdf } = require('./soporte.archivos');
 const { personaCalibracion } = require('./calibration.aprobadores');
 const { contenidoCertificado, textoEmision } = require('./calibration.certificado');
+const { COLUMNAS_ENTREGA, entregaDe, hayEntregas } = require('./calibration.entregas');
 
 const sha256 = (valor) => createHash('sha256').update(valor).digest('hex');
 
@@ -96,11 +97,12 @@ const siguienteEmision = (emisiones, revisionMotivo) => {
 const archivo = () => crearArchivo(env.calibration.documentosDir, { area: 'Calibración' });
 
 const leerEmisiones = async (createRequest, registroId) => {
+  const entregas = await hayEntregas(createRequest);
   const result = await createRequest().input('id', sql.Int, registroId).query(`
     SELECT id, numero, emision, estado, contenido_huella, archivo_nombre, motivo, autorizado_por, autorizado_nombre,
       CONVERT(varchar(19), autorizado_en, 126) AS autorizado_en, CONVERT(varchar(10), firma_fecha, 23) AS firma_fecha,
       firma_detectada, carpeta, raiz_huella, pdf_huella, pdf_tamano, emitido_por,
-      CONVERT(varchar(19), emitido_en, 126) AS emitido_en, anulado_por, anulado_motivo
+      CONVERT(varchar(19), emitido_en, 126) AS emitido_en, anulado_por, anulado_motivo${entregas ? `, ${COLUMNAS_ENTREGA()}` : ''}
     FROM dbo.CAL_EMISIONES WHERE registro_id = @id ORDER BY emision, id`);
   return result.recordset.map(row => ({
     id: row.id,
@@ -122,6 +124,7 @@ const leerEmisiones = async (createRequest, registroId) => {
     emitidoEn: row.emitido_en ? `${row.emitido_en}Z` : null,
     anuladoPor: clean(row.anulado_por),
     anuladoMotivo: clean(row.anulado_motivo),
+    entrega: entregaDe(row),
   }));
 };
 
@@ -147,6 +150,8 @@ const publica = (e) => ({
   emitidoEn: e.emitidoEn,
   anuladoPor: e.anuladoPor,
   anuladoMotivo: e.anuladoMotivo,
+  // Entrega al cliente (migración 041); null si no se registró.
+  entrega: e.entrega ?? null,
 });
 
 const registros = () => require('./calibration.registros');
@@ -188,6 +193,14 @@ const autorizar = async (codigo, user) => {
     // Con la versión del método con la que se aprobó (fase 6).
     const calculo = await r.calcularModelo(modelo, datos, { version: r.versionDe(registro) });
     if (!calculo.calculado || calculo.provisional) throw httpError(409, 'El cálculo no está completo: no se puede autorizar.');
+    // Lo que se certifica es lo que se aprobó: si los datos de los patrones
+    // cambiaron desde la aprobación, se revisa de nuevo.
+    const aprobado = await r.leerResultado(createRequest, registro.id);
+    const diferencias = r.diferenciasCalculo(aprobado, calculo);
+    if (diferencias.length) {
+      const muestra = diferencias.slice(0, 3).map(d => `${d.que}: ${d.antes} → ${d.ahora}`).join('; ');
+      throw httpError(409, `No se puede autorizar: con los datos actuales de los patrones el cálculo ya no es el que se aprobó (${muestra}${diferencias.length > 3 ? '…' : ''}). Reábrelo y envíalo de nuevo a revisión.`);
+    }
     const { textos } = await require('./calibration.metodo').configuracionDe(calculo.configuracion);
 
     const emisiones = await leerEmisiones(createRequest, registro.id);

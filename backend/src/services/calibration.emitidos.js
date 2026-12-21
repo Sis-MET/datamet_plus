@@ -11,6 +11,7 @@
  */
 const { getPool } = require('../config/db');
 const { clean } = require('./calibration.db');
+const { COLUMNAS_ENTREGA, entregaDe, hayEntregas } = require('./calibration.entregas');
 
 const fecha = valor => (valor ? `${valor}Z` : null);
 
@@ -39,6 +40,8 @@ const agruparEmitidos = (filas) => {
       firmaDetectada: f.firma_detectada == null ? null : Boolean(f.firma_detectada),
       emitidoEn: fecha(f.emitido_en),
       anuladoMotivo: clean(f.anulado_motivo),
+      // Entrega al cliente de esta emisión (migración 041).
+      entrega: entregaDe(f),
     }));
     const vigente = emisiones.find(e => e.estado === 'EMITIDO') || null;
     const porFirmar = emisiones.find(e => e.estado === 'AUTORIZADO') || null;
@@ -57,6 +60,8 @@ const agruparEmitidos = (filas) => {
       estado,
       vigente: vigente ? vigente.emision : null,
       reemisionPorFirmar: Boolean(vigente && porFirmar),
+      // La entrega al cliente de la emisión vigente; null si aún no se registró.
+      entrega: vigente?.entrega || null,
       cliente: clean(ultima.cliente),
       instrumento: {
         tipo: clean(ultima.tipo),
@@ -75,10 +80,12 @@ const agruparEmitidos = (filas) => {
 
 /** Los certificados con sus emisiones y el resumen por estado. */
 const listarEmitidos = async () => {
+  const entregas = await hayEntregas();
   const { recordset } = await getPool().request().query(`
     SELECT e.id, e.numero, e.emision, e.estado, e.archivo_nombre, e.motivo, e.autorizado_por, e.autorizado_nombre,
       CONVERT(varchar(19), e.autorizado_en, 126) AS autorizado_en, CONVERT(varchar(10), e.firma_fecha, 23) AS firma_fecha,
       e.firma_detectada, CONVERT(varchar(19), e.emitido_en, 126) AS emitido_en, e.anulado_motivo,
+      ${entregas ? `${COLUMNAS_ENTREGA('e')},` : ''}
       r.codigo_registro,
       JSON_VALUE(e.contenido, '$.cliente.razonSocial') AS cliente,
       JSON_VALUE(e.contenido, '$.instrumento.tipo') AS tipo,
@@ -92,12 +99,14 @@ const listarEmitidos = async () => {
     FROM dbo.CAL_EMISIONES e
     JOIN dbo.CAL_REGISTROS r ON r.id = e.registro_id`);
   const certificados = agruparEmitidos(recordset);
-  const resumen = { total: certificados.length, VIGENTE: 0, POR_FIRMAR: 0, ANULADO: 0, reemisiones: 0 };
+  const resumen = { total: certificados.length, VIGENTE: 0, POR_FIRMAR: 0, ANULADO: 0, reemisiones: 0, entregados: 0 };
   for (const c of certificados) {
     resumen[c.estado] += 1;
     if (c.emisiones.some(e => e.emision > 1 && e.estado !== 'ANULADO')) resumen.reemisiones += 1;
+    if (c.entrega) resumen.entregados += 1;
   }
-  return { certificados, resumen };
+  // entregas: sin la migración 041 no se registra la entrega al cliente.
+  return { certificados, resumen, entregas };
 };
 
 module.exports = { agruparEmitidos, anioDe, listarEmitidos };

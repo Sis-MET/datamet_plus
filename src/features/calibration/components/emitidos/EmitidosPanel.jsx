@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertCircle, ExternalLink, FileCheck2, Loader2, Search, Sigma } from 'lucide-react';
+import { AlertCircle, ArrowRight, ExternalLink, FileCheck2, Loader2, PackageCheck, Search, Sigma } from 'lucide-react';
 import { cn } from '../../../../shared/utils/cn';
 import { Button } from '../../../../shared/components/ui/Button';
 import { useResource } from '../../../system/hooks/useResource';
@@ -11,6 +11,7 @@ import {
 import { Dropdown } from '../Dropdown';
 import { EmptyState, Segmented, ToneBadge } from '../primitives';
 import { abrirFirmado } from '../certificado/descargar';
+import { EntregaModal } from '../seguimiento/EntregaModal';
 
 const fechaCorta = iso => (iso ? new Date(iso).toLocaleDateString('es-BO', { dateStyle: 'medium' }) : '—');
 
@@ -36,7 +37,7 @@ function Emisiones({ certificado }) {
   );
 }
 
-function Certificado({ certificado: c, onAbrir }) {
+function Certificado({ certificado: c, onAbrir, entregas, puedeEntregar, onEntregar }) {
   const [abierto, setAbierto] = useState(false);
   const meta = ESTADOS_CERTIFICADO[c.estado];
   const vigente = c.emisiones.find(e => e.estado === 'EMITIDO');
@@ -69,6 +70,14 @@ function Certificado({ certificado: c, onAbrir }) {
             <p className="text-fg-muted">Sin emisión vigente</p>
           )}
           <p className="text-fg-muted">por {(vigente || porFirmar || c.emisiones.at(-1))?.autorizadoPor || '—'}</p>
+          {entregas && vigente && (c.entrega ? (
+            <p className="mt-1 flex items-center justify-end gap-1 font-medium text-fg">
+              <PackageCheck className="h-3.5 w-3.5 flex-none text-success" aria-hidden="true" />
+              Entregado el {formatDate(c.entrega.fecha)}{c.entrega.medioTexto ? ` · ${c.entrega.medioTexto.toLowerCase()}` : ''}
+            </p>
+          ) : (
+            <p className="mt-1 text-fg-subtle">Sin entrega registrada</p>
+          ))}
         </div>
       </div>
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -79,6 +88,11 @@ function Certificado({ certificado: c, onAbrir }) {
         {vigente && (
           <Button size="sm" variant="secondary" onClick={() => abrirFirmado(c.codigo, vigente.emision)}>
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> PDF firmado
+          </Button>
+        )}
+        {vigente && puedeEntregar && (
+          <Button size="sm" variant="secondary" onClick={() => onEntregar(c, vigente)}>
+            <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" /> {c.entrega ? 'Corregir entrega' : 'Registrar entrega'}
           </Button>
         )}
         <button
@@ -98,13 +112,18 @@ function Certificado({ certificado: c, onAbrir }) {
 /**
  * Calibración › Certificados › Certificados emitidos: el libro de certificados. Cada n.º
  * con su emisión vigente, el cliente y el instrumento como se autorizaron, la
- * fecha de la firma y la cadena de reemisiones (7.8.8).
+ * fecha de la firma, la entrega al cliente y la cadena de reemisiones (7.8.8).
+ * El avance de los servicios sin certificado se sigue en «Registro y emisión»
+ * (`onVerSeguimiento`).
  */
-export function EmitidosPanel({ onAbrir }) {
+export function EmitidosPanel({ onAbrir, onVerSeguimiento }) {
   const { data, error, loading, reload } = useResource(calibrationApi.emitidos);
   const [q, setQ] = useState('');
   const [estado, setEstado] = useState('TODOS');
   const [anio, setAnio] = useState(null);
+  const [entrega, setEntrega] = useState(null);
+  const entregas = Boolean(data?.entregas);
+  const puedeEntregar = Boolean(data?.permisos?.entregar);
 
   const certificados = useMemo(() => data?.certificados || [], [data]);
   const anios = useMemo(() => aniosDe(certificados), [certificados]);
@@ -118,14 +137,27 @@ export function EmitidosPanel({ onAbrir }) {
     { value: 'POR_FIRMAR', label: 'Por firmar', count: cuenta.POR_FIRMAR, alert: cuenta.POR_FIRMAR > 0 },
     { value: 'ANULADO', label: 'Anulados', count: cuenta.ANULADO },
   ];
+  // Con la migración 041: los vigentes que el cliente aún no recibió.
+  if (entregas) opcionesEstado.splice(2, 0, { value: 'SIN_ENTREGAR', label: 'Sin entregar', count: cuenta.SIN_ENTREGAR });
 
   return (
     <div className="flex flex-col gap-4">
       <div className="min-w-0">
         <h2 className="text-xl font-semibold text-fg">Certificados emitidos</h2>
         <p className="mt-1 max-w-3xl text-[13px] text-fg-muted">
-          Cada certificado con su emisión vigente, el cliente y el instrumento tal como se autorizaron, la fecha de la firma y sus reemisiones. Los datos no se editan aquí: se corrigen abriendo una revisión en el registro.
+          El libro oficial: cada número de certificado con su emisión vigente, el cliente y el instrumento tal como se autorizaron, la fecha de la firma,
+          {entregas ? ' la entrega al cliente' : ''} y sus reemisiones. Los datos no se editan aquí: se corrigen abriendo una revisión en el registro.
         </p>
+        {onVerSeguimiento && (
+          <button
+            type="button"
+            onClick={onVerSeguimiento}
+            className="mt-1.5 flex items-center gap-1 text-[12.5px] font-medium text-info underline-offset-4 hover:underline"
+          >
+            El avance de los servicios que aún no tienen certificado está en Registro y emisión
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -176,9 +208,33 @@ export function EmitidosPanel({ onAbrir }) {
         <>
           <p className="text-[12.5px] text-fg-muted">{lista.length === 1 ? '1 certificado' : `${lista.length} certificados`}</p>
           <ul className="flex flex-col gap-2">
-            {lista.map(c => <Certificado key={c.numero} certificado={c} onAbrir={onAbrir} />)}
+            {lista.map(c => (
+              <Certificado
+                key={c.numero}
+                certificado={c}
+                onAbrir={onAbrir}
+                entregas={entregas}
+                puedeEntregar={puedeEntregar}
+                onEntregar={(certificado, vigente) => setEntrega({
+                  codigo: certificado.codigo,
+                  numero: certificado.numero,
+                  titulo: certificado.cliente || '',
+                  detalle: textoInstrumento(certificado.instrumento),
+                  firmaFecha: vigente.firmaFecha || null,
+                  entrega: certificado.entrega || null,
+                })}
+              />
+            ))}
           </ul>
         </>
+      )}
+      {entrega && (
+        <EntregaModal
+          titulo={`Certificado ${entrega.numero}`}
+          certificados={[entrega]}
+          onClose={() => setEntrega(null)}
+          onDone={reload}
+        />
       )}
     </div>
   );

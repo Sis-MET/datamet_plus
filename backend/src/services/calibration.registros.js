@@ -351,6 +351,92 @@ const CONSERVAN_METODO = new Set(['APROBADO', 'AUTORIZADO', 'EMITIDO']);
 const versionDe = registro => (registro && CONSERVAN_METODO.has(registro.estado) && registro.configuracion != null
   ? Number(registro.configuracion) : null);
 
+// ─── Cálculo congelado (7.5 y 7.8) ─────────────────────────────────────────
+// Al aprobar se guarda el resultado del cálculo. Desde entonces el registro
+// (aprobado, autorizado o emitido) muestra ese resultado: un certificado nuevo
+// de un patrón, una corrección de sus piezas o de sus valores no lo cambia.
+// El cálculo con los datos de hoy solo se usa para avisar si ya no coincide.
+
+/** El resultado guardado al aprobar, o null (sin aprobar o ilegible). */
+const leerResultado = async (createRequest, registroId) => {
+  const result = await createRequest().input('id', sql.Int, registroId)
+    .query('SELECT resultado FROM dbo.CAL_REGISTROS WHERE id = @id');
+  const texto = result.recordset[0]?.resultado;
+  if (!texto) return null;
+  try {
+    const resultado = JSON.parse(texto);
+    return Array.isArray(resultado?.puntos) ? resultado : null;
+  } catch {
+    return null;
+  }
+};
+
+const mismoNumero = (a, b) => {
+  if (a == null || b == null) return a == null && b == null;
+  const x = Number(a);
+  const y = Number(b);
+  return x === y || Math.abs(x - y) <= 1e-9 * Math.max(Math.abs(x), Math.abs(y));
+};
+
+const textoNumero = valor => (valor == null ? '—' : String(Number(Number(valor).toPrecision(10))).replace('.', ','));
+const textoPatrones = calculo => (calculo?.juegos || []).map(j => `${j.codigo} (cert. ${j.certificado || 'sin n.º'})`).join(', ') || '—';
+const textoConforme = conforme => (conforme == null ? 'sin evaluar' : conforme ? 'conforme' : 'no conforme');
+
+/**
+ * Qué cambia, en lo que informa el certificado, entre el cálculo aprobado y
+ * el que daría hoy: los certificados de los patrones usados y, en cada punto,
+ * el error, U, k y la conformidad tal como se presentan. [] si coinciden.
+ */
+const diferenciasCalculo = (aprobado, actual) => {
+  if (!aprobado || !actual) return [];
+  const cambios = [];
+  const [patronesAntes, patronesAhora] = [textoPatrones(aprobado), textoPatrones(actual)];
+  if (patronesAntes !== patronesAhora) cambios.push({ que: 'Pesas patrón', antes: patronesAntes, ahora: patronesAhora });
+  if ((aprobado.termohigrometro || null) !== (actual.termohigrometro || null)) {
+    cambios.push({ que: 'Termohigrómetro', antes: aprobado.termohigrometro || '—', ahora: actual.termohigrometro || '—' });
+  }
+  const calculados = calculo => (calculo.puntos || []).filter(p => p.calculado);
+  const ahora = new Map(calculados(actual).map(p => [p.n, p]));
+  for (const antes of calculados(aprobado)) {
+    const despues = ahora.get(antes.n);
+    ahora.delete(antes.n);
+    if (!despues) {
+      cambios.push({ que: `Punto ${antes.n}`, antes: 'calculado', ahora: 'ya no se calcula' });
+      continue;
+    }
+    for (const [campo, nombre] of [['error', 'error'], ['U', 'U'], ['k', 'k']]) {
+      const [a, b] = [antes.presentacion?.[campo] ?? antes[campo], despues.presentacion?.[campo] ?? despues[campo]];
+      if (!mismoNumero(a, b)) cambios.push({ que: `Punto ${antes.n}: ${nombre}`, antes: textoNumero(a), ahora: textoNumero(b) });
+    }
+    const [ca, cb] = [antes.conformidad?.conforme ?? null, despues.conformidad?.conforme ?? null];
+    if (ca !== cb) cambios.push({ que: `Punto ${antes.n}: conformidad`, antes: textoConforme(ca), ahora: textoConforme(cb) });
+  }
+  for (const nuevo of ahora.values()) cambios.push({ que: `Punto ${nuevo.n}`, antes: 'no se calculaba', ahora: 'calculado' });
+  return cambios;
+};
+
+/**
+ * El cálculo que muestra un registro y su estado de congelado. `vivo`: el
+ * cálculo con los datos de hoy. Aprobado, autorizado o emitido: el
+ * resultado guardado al aprobar (congelado). En una reemisión (borrador con
+ * una emisión vigente) se muestra el vivo y se compara con el aprobado.
+ */
+const calculoDelRegistro = ({ registro, vivo, aprobado, reemision = false }) => {
+  if (!registro || !aprobado) return { calculo: vivo, congelado: null };
+  // Reabierto antes de emitir: lo aprobado ya no rige; no hay con qué comparar.
+  if (!CONSERVAN_METODO.has(registro.estado) && !reemision) return { calculo: vivo, congelado: null };
+  const diferencias = diferenciasCalculo(aprobado, vivo);
+  const meta = {
+    aprobadoPor: clean(registro.revisado_por),
+    aprobadoEn: registro.revisado_en ? `${registro.revisado_en}Z` : null,
+    patrones: (aprobado.juegos || []).map(j => ({ codigo: j.codigo, certificado: j.certificado || null })),
+    termohigrometro: aprobado.termohigrometro || null,
+    diferencias,
+  };
+  if (CONSERVAN_METODO.has(registro.estado)) return { calculo: aprobado, congelado: { ...meta, vigente: true } };
+  return { calculo: vivo, congelado: { ...meta, vigente: false } };
+};
+
 /** El registro de un servicio: sus correcciones, el modelo corregido, el cálculo y el historial. */
 const getRegistro = async (codigo, user) => {
   const [fila, columnas, registro, persona] = await Promise.all([
@@ -359,13 +445,23 @@ const getRegistro = async (codigo, user) => {
   const fuente = normalizarFuente(fila, columnas);
   const datos = datosDe(registro?.datos);
   const { modelo, avisos } = await modeloCorregido(fila, datos);
-  const calculo = await calcularModelo(modelo, datos, { version: versionDe(registro) });
+  const vivo = await calcularModelo(modelo, datos, { version: versionDe(registro) });
   const editables = Object.fromEntries([...columnas.entries()].filter(([c, meta]) => esEditable(c, meta)).map(([c, meta]) => [c, meta]));
   const emisiones = registro ? await emisionesDe(registro.id) : [];
+  // Aprobado, autorizado o emitido: el cálculo tal como se aprobó.
+  const aprobado = registro ? await leerResultado(() => getPool().request(), registro.id) : null;
+  const { calculo, congelado } = calculoDelRegistro({
+    registro, vivo, aprobado, reemision: emisiones.some(e => e.estado === 'EMITIDO'),
+  });
+  // Con la migración 041, la entrega al cliente del certificado vigente.
+  const entregas = await require('./calibration.entregas').hayEntregas();
+  const permisos = permisosDe(persona, registro);
   return {
     codigo,
     estado: registro?.estado || 'PENDIENTE',
     registro: metaRegistro(registro),
+    // Si el cálculo mostrado es el aprobado y en qué difiere del de hoy.
+    congelado,
     cambioDesdeEnvio: Boolean(registro?.huella && ['EN_REVISION'].includes(registro.estado) && !coincideHuella({ fuente, datos }, registro.huella)),
     datos,
     correcciones: [
@@ -390,7 +486,8 @@ const getRegistro = async (codigo, user) => {
         || require('./calibration.certificado').numeroDelRegistro({ modelo, creadoEn: registro?.creado_en ? `${registro.creado_en}Z` : null }),
       emision: emisiones.at(-1)?.emision ?? null,
     },
-    permisos: permisosDe(persona, registro),
+    entregas,
+    permisos: { ...permisos, entregar: Boolean(persona.editor && entregas && emisiones.some(e => e.estado === 'EMITIDO')) },
   };
 };
 
@@ -593,6 +690,9 @@ module.exports = {
   getRegistro,
   guardarRegistro,
   huellaDe,
+  calculoDelRegistro,
+  diferenciasCalculo,
+  leerResultado,
   coincideHuella,
   permisosDe,
   planAnexo,

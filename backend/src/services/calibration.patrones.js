@@ -822,9 +822,129 @@ const valoresVigentesEn = async (equipoId, fecha) => {
   };
 };
 
+/**
+ * Servicios de calibración que usaron un certificado de un patrón: los del
+ * periodo en que regía (vigenteEn en la fecha de cada servicio) que nombran
+ * al equipo. Con su etapa y, si el registro ya se aprobó, con qué certificado
+ * del patrón quedó congelado el cálculo. Puro: recibe lo leído.
+ */
+const usosDeCertificado = ({ equipoId, certificado, certificados, usos, seguimiento = new Map(), aprobados = new Map() }) => usos
+  .filter(uso => uso.fecha && uso.patrones.some(p => p.equipoId === equipoId)
+    && vigenteEn(certificados, uso.fecha)?.id === certificado.id)
+  .map((uso) => {
+    const patron = uso.patrones.find(p => p.equipoId === equipoId);
+    const actual = seguimiento.get(uso.codigo) || { estado: 'PENDIENTE', vigente: null };
+    const aprobado = aprobados.get(uso.codigo);
+    // Con qué certificado del patrón se aprobó (los juegos de pesas lo guardan).
+    const juego = aprobado?.juegos?.find(j => j.codigo === patron.codigo);
+    const congelado = aprobado && ['APROBADO', 'AUTORIZADO', 'EMITIDO'].includes(actual.estado)
+      ? { certificado: juego?.certificado || null, coincide: !juego || !juego.certificado || juego.certificado === certificado.numero }
+      : null;
+    return {
+      codigo: uso.codigo,
+      fecha: uso.fecha,
+      seca: uso.seca || null,
+      reca: uso.reca || null,
+      cliente: uso.cliente || null,
+      instrumento: uso.instrumento || null,
+      uso: patron.uso,
+      estado: actual.estado,
+      numero: actual.vigente?.numero || null,
+      congelado,
+    };
+  })
+  .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || String(a.codigo).localeCompare(String(b.codigo)));
+
+/**
+ * Datos de un certificado de un equipo, vigente o anterior, como se
+ * registraron: número, fechas, ente, revisión y, si es un patrón, sus valores
+ * transcritos (piezas o puntos). Más los servicios de calibración que lo
+ * usaron. Solo lee: los valores de un certificado anterior no se editan.
+ */
+const getDatosCertificado = async (equipoId, certificadoId) => {
+  const createRequest = () => getPool().request();
+  const equipo = await loadEquipo(createRequest, equipoId);
+  const result = await createRequest().input('eid', sql.Int, equipoId).query(`
+    SELECT id, certificado, CONVERT(varchar(10), cert_fecha, 23) AS fecha, cert_periodo,
+      CONVERT(varchar(10), COALESCE(cert_fechaven, CASE WHEN cert_periodo > 0 THEN DATEADD(day, cert_periodo, cert_fecha) END), 23) AS vence,
+      CONVERT(varchar(10), cert_fechaven, 23) AS vence_calculo,
+      ente_calibrador, observaciones, anulado, motivo_anulacion,
+      registrado_por, CONVERT(varchar(23), registrado_en, 126) AS registrado_en,
+      revisado_por, CONVERT(varchar(19), revisado_en, 126) AS revisado_en, revision_obs
+    FROM dbo.CAL_CERTIFICADOS WHERE equipo_id = @eid`);
+  const certificados = result.recordset.map(row => ({
+    id: row.id,
+    numero: clean(row.certificado),
+    fecha: row.fecha,
+    vence: row.vence,
+    periodoDias: row.cert_periodo,
+    ente: clean(row.ente_calibrador),
+    observaciones: clean(row.observaciones),
+    anulado: Boolean(row.anulado),
+    motivoAnulacion: clean(row.motivo_anulacion),
+    registradoPor: clean(row.registrado_por),
+    registradoEn: row.registrado_en ? `${row.registrado_en}Z` : null,
+    revisadoPor: clean(row.revisado_por),
+    revisadoEn: row.revisado_en ? `${row.revisado_en}Z` : null,
+    revisionObs: clean(row.revision_obs),
+    // El vencimiento con el que el cálculo elige el certificado (valoresVigentesEn).
+    venceCalculo: row.vence_calculo,
+  }));
+  const certificado = certificados.find(c => c.id === certificadoId);
+  if (!certificado) throw httpError(404, 'Ese certificado no es de este equipo.');
+  // Para elegir el que regía en una fecha, como el cálculo.
+  const comoElCalculo = certificados.map(c => ({ ...c, vence: c.venceCalculo }));
+
+  const [config, datos] = await Promise.all([loadConfig(createRequest, equipoId), loadTranscripcion(createRequest, certificadoId)]);
+  const tipo = config?.tipo || tipoSugerido(equipo.instrumento);
+  const clase = config ? config.clase : claseSugerida(equipo.codigo);
+  // Siguiente certificado (el que lo reemplazó), para el periodo en que rigió.
+  const siguiente = certificados
+    .filter(c => !c.anulado && c.id !== certificado.id && c.fecha > certificado.fecha)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))[0] || null;
+
+  // Dónde se usó: los servicios del periodo en que pudo regir.
+  let usos = [];
+  if (!certificado.anulado && certificado.fecha && ['PESAS', 'AMBIENTE'].includes(tipo)) {
+    const servicios = require('./calibration.servicios');
+    const hasta = [certificado.venceCalculo, siguiente?.fecha].filter(Boolean).sort()[0] || null;
+    const [{ usos: todos }, seguimiento, aprobados] = await Promise.all([
+      servicios.usosDePatrones({ desde: certificado.fecha, hasta }),
+      servicios.seguimientoDeRegistros(),
+      createRequest().query(`SELECT codigo_registro, JSON_QUERY(resultado, '$.juegos') AS juegos
+        FROM dbo.CAL_REGISTROS WHERE resultado IS NOT NULL AND ISJSON(resultado) = 1`)
+        .then(r => new Map(r.recordset.map(row => [row.codigo_registro, { juegos: row.juegos ? JSON.parse(row.juegos) : [] }])))
+        .catch(() => new Map()),
+    ]);
+    usos = usosDeCertificado({ equipoId, certificado, certificados: comoElCalculo, usos: todos, seguimiento, aprobados })
+      // La etapa del certificado del servicio, como en Registro y emisión.
+      .map(uso => ({ ...uso, etapa: servicios.etapaDe(seguimiento.get(uso.codigo) || { estado: uso.estado }) }));
+  }
+
+  const publico = { ...certificado };
+  delete publico.venceCalculo;
+  return {
+    equipo: { id: equipo.id, codigo: equipo.codigo, instrumento: equipo.instrumento },
+    tipo,
+    clase,
+    certificado: {
+      ...publico,
+      // «Actual»: el que coincide con DATA_EQUIPOS_CAL (puede estar vencido).
+      actual: !certificado.anulado && certificado.fecha === equipo.certFecha && (certificado.numero || '') === (equipo.certificado || ''),
+      reemplazadoPor: siguiente ? { numero: siguiente.numero, fecha: siguiente.fecha } : null,
+    },
+    transcripcion: datos.cabecera,
+    valores: datos.valores.map(valor => ({ ...valor, apta: tipo === 'PESAS' && clase ? aptaR111({ clase, ...valor }).apta : null })),
+    puntos: datos.puntos,
+    usos,
+  };
+};
+
 module.exports = {
   CLASES,
   empR111,
+  getDatosCertificado,
+  usosDeCertificado,
   aptaR111,
   densidadR111,
   formatNominal,

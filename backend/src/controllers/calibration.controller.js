@@ -12,6 +12,7 @@ const certificadoService = require('../services/calibration.certificado');
 const emisionService = require('../services/calibration.emision');
 const metodoService = require('../services/calibration.metodo');
 const emitidosService = require('../services/calibration.emitidos');
+const entregasService = require('../services/calibration.entregas');
 const estadoPatronesService = require('../services/calibration.patrones.estado');
 const validacionService = require('../services/calibration.validacion');
 const tiemposService = require('../services/calibration.tiempos');
@@ -113,7 +114,8 @@ module.exports = {
       serviciosService.listarServicios(parse('serviciosFiltro', queryParams(req.query))),
       aprobadoresService.personaCalibracion(req.user),
     ]);
-    return { ...lista, permisos: { configurarAprobadores: persona.jefe } };
+    // Registra la entrega al cliente quien edita certificados (y con la migración 041).
+    return { ...lista, permisos: { configurarAprobadores: persona.jefe, entregar: Boolean(persona.editor && lista.entregas) } };
   }),
   getServicio: handle(req => serviciosService.getServicio(readCodigo(req.params.codigo))),
   // Vista previa del cálculo (motor, fase 3): no guarda nada.
@@ -138,6 +140,8 @@ module.exports = {
     req.user,
   )),
   abrirRevisionCertificado: handle(req => emisionService.abrirRevision(readCodigo(req.params.codigo), parse('certificadoMotivo', req.body), req.user)),
+  // Entrega al cliente de uno o varios certificados emitidos (migración 041).
+  registrarEntrega: handle(req => entregasService.registrarEntrega(parse('certificadoEntrega', req.body), req.user)),
   abrirCertificadoPdf: async (req, res, next) => {
     try {
       const pdf = await emisionService.abrirPdf(readCodigo(req.params.codigo), readId(req.params.emision), req.user);
@@ -156,8 +160,14 @@ module.exports = {
   getAprobadores: handle(req => aprobadoresService.obtener(req.user)),
   // Configuración del método por versiones (fase 6).
   getMetodo: handle(req => metodoService.getMetodo(req.user)),
-  // Libro de certificados emitidos (solo lectura).
-  listEmitidos: handle(() => emitidosService.listarEmitidos()),
+  // Libro de certificados emitidos (solo lectura, salvo registrar la entrega).
+  listEmitidos: handle(async (req) => {
+    const [libro, persona] = await Promise.all([
+      emitidosService.listarEmitidos(),
+      aprobadoresService.personaCalibracion(req.user),
+    ]);
+    return { ...libro, permisos: { entregar: Boolean(persona.editor && libro.entregas) } };
+  }),
   // Tiempos de servicio del personal (KPI): con el permiso de Gestión de permisos.
   getTiempos: handle(req => tiemposService.getTiempos(req.query, req.user)),
   // Validación del motor con los ejemplos publicados y su evidencia (migración 022).
@@ -178,6 +188,8 @@ module.exports = {
   savePuntosAcordados: handle(req => puntosService.savePuntos(req.params.codMetrica, parse('puntosAcordados', req.body), req.user)),
 
   getPatron: handle(req => patronesService.getPatron(readId(req.params.id), req.user)),
+  // Datos de un certificado (vigente o anterior) de un equipo y dónde se usaron.
+  getDatosCertificado: handle(req => patronesService.getDatosCertificado(readId(req.params.id), readId(req.params.certificado))),
   savePatron: handle(req => patronesService.savePatron(
     readId(req.params.id),
     parse('patron', req.body),

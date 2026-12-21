@@ -309,6 +309,17 @@ const schemas = {
     // Tolerancia absoluta del cliente por rango de carga; null o [] las quita.
     tolerancias: toleranciasRango,
   }),
+  // Entrega al cliente de uno o varios certificados emitidos (migración 041).
+  certificadoEntrega: z.object({
+    codigos: z.array(z.string().trim().regex(/^[\w\- .]{3,100}$/, 'Código de servicio inválido.'), { error: 'Elige los certificados.' })
+      .min(1, 'Elige al menos un certificado.').max(100, 'Se registran hasta 100 entregas a la vez.'),
+    fecha: z.iso.date({ error: 'Indica la fecha de la entrega (AAAA-MM-DD).' }),
+    medio: z.enum(['CORREO', 'IMPRESO', 'OTRO'], { error: 'Elige cómo se entregó: correo, impreso u otro.' }),
+    destino: optionalText(200),
+    observaciones: optionalText(300),
+    // Solo para corregir una entrega ya registrada.
+    motivo: optionalText(300),
+  }).refine(data => data.medio !== 'OTRO' || data.observaciones, { message: 'Con «Otro medio», escribe cómo se entregó.', path: ['observaciones'] }),
   // Anular la autorización de un certificado o abrir una revisión (reemisión).
   certificadoMotivo: z.object({
     motivo: requiredText(500, 'Escribe el motivo.'),

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle, AlertOctagon, ArrowLeft, BadgeCheck, Calculator, Eye, FilePenLine, FileText, FileUp, History, Info, Loader2, Lock, Send, Sigma, Undo2,
+  AlertCircle, AlertOctagon, ArrowLeft, BadgeCheck, Calculator, Eye, FilePenLine, FileText, FileUp, History, Info, Loader2, Lock, PackageCheck, Send, Sigma, Undo2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '../../../../shared/utils/cn';
@@ -18,6 +18,8 @@ import { EnviarRegistroModal } from '../EnviarRegistroModal';
 import { PuntosAcordadosModal } from '../PuntosAcordadosModal';
 import { ReasonModal } from '../ReasonModal';
 import { AutorizarModal, SubirFirmadoModal } from '../certificado/EmisionModales';
+import { EntregaModal } from '../seguimiento/EntregaModal';
+import { CalculoCongelado, LineaSeguimiento } from '../seguimiento/SeguimientoRegistro';
 import { ComoSeCalcula } from './ComoSeCalcula';
 import { HistorialRegistro } from './HistorialRegistro';
 import { PreviaCertificado } from './PreviaCertificado';
@@ -98,7 +100,15 @@ function EstadoPanel({ data, pendientes, onAccion, onIr }) {
           {p.enviar && <Button onClick={() => onAccion('enviar')} disabled={pendientes > 0 || Boolean(bloqueo)} title={tituloEnviar}><Send className="h-4 w-4" aria-hidden="true" /> Enviar a revisión</Button>}
           {p.autorizar && <Button onClick={() => onAccion('autorizar')}><BadgeCheck className="h-4 w-4" aria-hidden="true" /> Autorizar certificado</Button>}
           {p.subirFirmado && <Button onClick={() => onAccion('firmado')}><FileUp className="h-4 w-4" aria-hidden="true" /> Subir PDF firmado</Button>}
+          {p.entregar && (
+            <Button variant={vigente?.entrega ? 'secondary' : 'primary'} onClick={() => onAccion('entrega')}>
+              <PackageCheck className="h-4 w-4" aria-hidden="true" /> {vigente?.entrega ? 'Corregir entrega' : 'Registrar entrega'}
+            </Button>
+          )}
         </div>
+      </div>
+      <div className="mt-3 border-t border-line pt-3">
+        <LineaSeguimiento data={data} />
       </div>
     </section>
   );
@@ -255,6 +265,7 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
 
   const m = data.modelo;
   const editable = data.permisos.editar;
+  const vigente = data.emisiones.find(e => e.estado === 'EMITIDO');
   const titulo = `SECA ${m.servicio.seca?.libro || m.servicio.seca?.original || '—'} · RECA ${m.servicio.reca?.texto || m.servicio.reca?.original || '—'}`;
   const errores = data.avisos.filter(a => a.nivel === 'error').length;
   const avisos = data.avisos.filter(a => a.nivel === 'aviso').length;
@@ -297,6 +308,7 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
       </div>
 
       <EstadoPanel data={data} pendientes={editor.cantidad} onAccion={accion} onIr={irASeccion} />
+      <CalculoCongelado congelado={data.congelado} estado={data.estado} />
 
       {!editable && data.estado !== 'PENDIENTE' && ['EN_REVISION', 'APROBADO', 'AUTORIZADO', 'EMITIDO'].includes(data.estado) && (
         <p className="flex items-center gap-2 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-[13px] text-fg-muted">
@@ -410,10 +422,10 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
       )}
       {confirmar === 'observar' && (
         <ReasonModal
-          title="Devolver con una observación" subtitle={titulo} heading="Observar el registro"
+          title="Devolver con una observación" subtitle={titulo} heading="Devolver el registro"
           description="El registro vuelve a quien lo elaboró para que lo corrija y lo envíe de nuevo."
           confirmLabel="Devolver" reasonLabel="Observación" reasonPlaceholder="Qué debe revisar o corregir"
-          onConfirm={async (observacion) => { await calibrationApi.revisarRegistro(codigo, { decision: 'OBSERVAR', observacion }); toast.success('Registro observado'); reload(); }}
+          onConfirm={async (observacion) => { await calibrationApi.revisarRegistro(codigo, { decision: 'OBSERVAR', observacion }); toast.success('Registro devuelto con la observación'); reload(); }}
           onClose={() => setConfirmar(null)}
         />
       )}
@@ -444,6 +456,21 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
           confirmLabel="Anular"
           onConfirm={async (texto) => { await calibrationApi.anularAutorizacion(codigo, { motivo: texto }); toast.success('Autorización anulada'); reload(); }}
           onClose={() => setConfirmar(null)}
+        />
+      )}
+      {confirmar === 'entrega' && (
+        <EntregaModal
+          titulo={titulo}
+          certificados={[{
+            codigo,
+            numero: vigente?.numero || data.certificado.numero,
+            titulo: m.cliente.razonSocial || m.cliente.nombre || '',
+            detalle: [m.instrumento.codigoMetrica, instrumentoTexto(m.instrumento)].filter(Boolean).join(' · '),
+            firmaFecha: vigente?.firmaFecha || null,
+            entrega: vigente?.entrega || null,
+          }]}
+          onClose={() => setConfirmar(null)}
+          onDone={reload}
         />
       )}
       {confirmar === 'revisionCertificado' && (

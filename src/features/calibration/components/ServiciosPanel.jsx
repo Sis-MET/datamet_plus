@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import { AlertCircle, ChevronDown, FileText, RefreshCw, Search, ShieldCheck, UserRound } from 'lucide-react';
+import { AlertCircle, ChevronDown, FileText, PackageCheck, RefreshCw, Search, ShieldCheck, UserRound } from 'lucide-react';
 import { Button } from '../../../shared/components/ui/Button';
 import { cn } from '../../../shared/utils/cn';
 import { useResource } from '../../system/hooks/useResource';
@@ -8,11 +8,13 @@ import { formatDate } from '../domain/format';
 import {
   CALIDADES, agruparPorSeca, conUnidad, contarCalidades, filtrarServicios, instrumentoTexto, tecnicosDe,
 } from '../domain/servicios';
-import { ESTADOS_REGISTRO } from '../domain/registro';
+import { contarEtapas, filtrarPorEtapa, porEntregar } from '../domain/seguimiento';
 import { AprobadoresModal } from './AprobadoresModal';
 import { Dropdown } from './Dropdown';
 import { EmptyState, ToneBadge } from './primitives';
 import { AvisoPatrones } from './patrones/AvisoPatrones';
+import { EntregaModal } from './seguimiento/EntregaModal';
+import { PasosCertificado, ProgresoCertificados, ProgresoSeca } from './seguimiento/Seguimiento';
 
 const CONTROL = 'flex h-9 items-center rounded-xl border border-line bg-surface text-fg shadow-xs transition-colors';
 
@@ -67,13 +69,6 @@ function Avisos({ avisos }) {
   );
 }
 
-function EstadoRegistro({ estado }) {
-  const meta = ESTADOS_REGISTRO[estado] || ESTADOS_REGISTRO.PENDIENTE;
-  return estado === 'PENDIENTE' || !estado
-    ? <span className="text-[11.5px] text-fg-subtle">{meta.label}</span>
-    : <ToneBadge tone={meta.tone}>{meta.label}</ToneBadge>;
-}
-
 function Tecnico({ tecnico }) {
   if (tecnico.usuario) {
     return (
@@ -91,7 +86,7 @@ function Tecnico({ tecnico }) {
   );
 }
 
-function Fila({ servicio, onOpen }) {
+function Fila({ servicio, onOpen, entregas }) {
   const abrir = () => onOpen(servicio);
   return (
     <tr
@@ -118,17 +113,15 @@ function Fila({ servicio, onOpen }) {
         </span>
       </td>
       <td className="px-3 py-3 text-[13px]"><Tecnico tecnico={servicio.tecnico} /></td>
+      <td className="px-3 py-3"><PasosCertificado servicio={servicio} entregas={entregas} /></td>
       <td className="px-4 py-3 text-right">
-        <span className="flex flex-col items-end gap-1">
-          <Avisos avisos={servicio.avisos} />
-          <EstadoRegistro estado={servicio.estado} />
-        </span>
+        <Avisos avisos={servicio.avisos} />
       </td>
     </tr>
   );
 }
 
-function Tarjeta({ servicio, onOpen }) {
+function Tarjeta({ servicio, onOpen, entregas }) {
   return (
     <li>
       <button
@@ -138,10 +131,7 @@ function Tarjeta({ servicio, onOpen }) {
       >
         <span className="flex items-start justify-between gap-3">
           <span className="font-mono text-[13.5px] font-semibold text-fg">RECA {servicio.reca || '—'}</span>
-          <span className="flex flex-col items-end gap-1">
-            <Avisos avisos={servicio.avisos} />
-            <EstadoRegistro estado={servicio.estado} />
-          </span>
+          <Avisos avisos={servicio.avisos} />
         </span>
         <span className="text-[12.5px] text-fg-muted">
           {[servicio.instrumento.codigoMetrica, instrumentoTexto(servicio.instrumento)].filter(Boolean).join(' · ')}
@@ -149,13 +139,56 @@ function Tarjeta({ servicio, onOpen }) {
         <span className="text-[12.5px] text-fg-muted">
           {[formatDate(servicio.fecha), servicio.tecnico.iniciales || 'Técnico sin identificar'].filter(Boolean).join(' · ')}
         </span>
+        <span className="mt-1"><PasosCertificado servicio={servicio} entregas={entregas} /></span>
       </button>
     </li>
   );
 }
 
-function Grupo({ grupo, abierto, onToggle, onOpen }) {
+/**
+ * Calidad de los datos de un SECA en una línea: un punto de color y el
+ * texto. Ocupa poco y no empuja la barra de avance, que queda siempre en la
+ * misma columna en todos los SECA.
+ */
+function CalidadGrupo({ grupo, className }) {
+  if (!grupo.conErrores && !grupo.conAvisos) {
+    return (
+      <span className={cn('flex items-center gap-1.5 text-[11.5px] text-fg-subtle', className)}>
+        <span className="cal-dot cal-tone-success" aria-hidden="true" />
+        Sin observaciones
+      </span>
+    );
+  }
+  return (
+    <span className={cn('flex items-center gap-3 whitespace-nowrap text-[11.5px]', className)}>
+      {grupo.conErrores > 0 && (
+        <span className="flex items-center gap-1.5 font-semibold text-danger">
+          <span className="cal-dot cal-tone-danger" aria-hidden="true" />
+          {grupo.conErrores} con errores
+        </span>
+      )}
+      {grupo.conAvisos > 0 && (
+        <span className="flex items-center gap-1.5 font-medium text-fg-muted">
+          <span className="cal-dot cal-tone-warning" aria-hidden="true" />
+          {grupo.conAvisos} con avisos
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Un SECA: cabecera con su progreso (de todos sus servicios del periodo, no
+ * solo los filtrados) y, abierta, la lista de servicios. `paraEntregar`: sus
+ * certificados emitidos sin entrega registrada, si se puede registrar.
+ */
+function Grupo({ grupo, cuenta, entregas, paraEntregar = [], abierto, onToggle, onOpen, onEntregar }) {
   const contenidoId = useId();
+  const total = cuenta?.total ?? grupo.total;
+  // Con un filtro de calidad o de etapa se ven menos servicios que los del SECA.
+  const servicios = grupo.total < total
+    ? `${grupo.total} de ${plural(total, 'servicio', 'servicios')}`
+    : plural(total, 'servicio', 'servicios');
   return (
     <section className="card overflow-hidden shadow-card">
       <h3>
@@ -173,24 +206,35 @@ function Grupo({ grupo, abierto, onToggle, onOpen }) {
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
               <span className="font-mono text-[14px] font-semibold tracking-wide text-fg">{grupo.clave}</span>
-              <span className="min-w-0 truncate text-[13.5px] font-medium text-fg">{lista(grupo.clientes, 1)}</span>
+              <span className="min-w-0 truncate text-[13.5px] font-semibold text-fg">{lista(grupo.clientes, 1)}</span>
             </span>
             <span className="block truncate text-[12.5px] text-fg-muted">
               {[lista(grupo.plantas), rangoFechas(grupo.desde, grupo.hasta), lista(grupo.tecnicos, 3)].filter(Boolean).join(' · ')}
             </span>
+            <CalidadGrupo grupo={grupo} className="mt-1.5 sm:hidden" />
+            {cuenta && <ProgresoSeca cuenta={cuenta} entregas={entregas} className="mt-2 max-w-[280px] sm:hidden" />}
           </span>
-          <span className="hidden flex-none text-[12.5px] font-medium tabular-nums text-fg-muted sm:block">
-            {plural(grupo.total, 'servicio', 'servicios')}
+          {/* Como en Soporte técnico: la cantidad y la calidad a la izquierda,
+              la barra al final con ancho fijo, alineada en todos los SECA. */}
+          <span className="hidden flex-none flex-col items-end gap-1 text-right sm:flex">
+            <span className="text-[12.5px] font-medium tabular-nums text-fg-muted">{servicios}</span>
+            <CalidadGrupo grupo={grupo} />
           </span>
-          <span className="flex flex-none flex-col items-end gap-1">
-            {grupo.conErrores > 0 && <ToneBadge tone="danger">{grupo.conErrores} con errores</ToneBadge>}
-            {grupo.conAvisos > 0 && <ToneBadge tone="warning">{grupo.conAvisos} con avisos</ToneBadge>}
-            {!grupo.conErrores && !grupo.conAvisos && <ToneBadge tone="success">Sin observaciones</ToneBadge>}
-          </span>
+          {cuenta && <ProgresoSeca cuenta={cuenta} entregas={entregas} className="hidden w-44 flex-none sm:flex" />}
         </button>
       </h3>
       {abierto && (
         <div id={contenidoId} className="border-t border-line">
+          {paraEntregar.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-surface-2/40 px-4 py-2.5">
+              <PackageCheck className="h-4 w-4 flex-none text-fg-muted" aria-hidden="true" />
+              <p className="min-w-0 flex-1 text-[12.5px] text-fg-muted">
+                <strong className="font-semibold text-fg">{plural(paraEntregar.length, 'certificado emitido', 'certificados emitidos')}</strong>
+                {' '}sin entrega registrada al cliente.
+              </p>
+              <Button size="sm" variant="secondary" onClick={onEntregar}>Registrar entrega</Button>
+            </div>
+          )}
           <table className="hidden w-full text-left md:table">
             <caption className="sr-only">Servicios del SECA {grupo.clave}</caption>
             <thead className="border-b border-line bg-surface-2/60 text-xs text-fg-muted">
@@ -199,15 +243,16 @@ function Grupo({ grupo, abierto, onToggle, onOpen }) {
                 <th scope="col" className="px-3 py-2.5 font-medium">Fecha</th>
                 <th scope="col" className="px-3 py-2.5 font-medium">Instrumento</th>
                 <th scope="col" className="px-3 py-2.5 font-medium">Técnico</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-medium">Datos y registro</th>
+                <th scope="col" className="px-3 py-2.5 font-medium">Certificado</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-medium">Datos</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {grupo.servicios.map(servicio => <Fila key={servicio.codigo} servicio={servicio} onOpen={onOpen} />)}
+              {grupo.servicios.map(servicio => <Fila key={servicio.codigo} servicio={servicio} onOpen={onOpen} entregas={entregas} />)}
             </tbody>
           </table>
           <ul className="divide-y divide-line md:hidden">
-            {grupo.servicios.map(servicio => <Tarjeta key={servicio.codigo} servicio={servicio} onOpen={onOpen} />)}
+            {grupo.servicios.map(servicio => <Tarjeta key={servicio.codigo} servicio={servicio} onOpen={onOpen} entregas={entregas} />)}
           </ul>
         </div>
       )}
@@ -230,23 +275,38 @@ function Esqueleto() {
 
 const inicioDelAnio = () => `${new Date().getFullYear()}-01-01`;
 
+const claveSeca = (servicio) => servicio.secaLibro || servicio.seca || 'Sin SECA';
+
+/** Certificados de una lista de servicios, como los pide EntregaModal. */
+const certificadosParaEntrega = (servicios) => servicios.map(servicio => ({
+  codigo: servicio.codigo,
+  numero: servicio.certificado?.numero || null,
+  titulo: `RECA ${servicio.reca || '—'}`,
+  detalle: [servicio.instrumento.codigoMetrica, instrumentoTexto(servicio.instrumento)].filter(Boolean).join(' · '),
+  firmaFecha: servicio.certificado?.firmaFecha || null,
+  entrega: servicio.certificado?.entrega || null,
+}));
+
 /**
- * Servicios de calibración que subió ServiceMET, agrupados por SECA, con los
- * avisos de calidad de sus datos. El registro de calibración (corregir,
- * calcular, revisar) se elabora en la siguiente etapa.
- */
-/**
+ * Servicios de calibración que subió ServiceMET, agrupados por SECA, con el
+ * avance de su certificado (en el periodo, por SECA y por servicio) y los
+ * avisos de calidad de sus datos. Aquí se sigue el trabajo; el libro oficial
+ * de los certificados está en «Certificados emitidos».
+ *
  * `onAbrir(codigo)` abre la página del registro del servicio. `actualizar`
  * cambia al volver de un registro, para releer los estados. `onVerPatrones`
- * lleva a Gestión de patrones desde el aviso de cálculos provisionales.
+ * lleva a Gestión de patrones desde el aviso de cálculos provisionales;
+ * `onVerEmitidos`, al libro de certificados emitidos.
  */
-export function ServiciosPanel({ onAbrir, actualizar = 0, onVerPatrones }) {
+export function ServiciosPanel({ onAbrir, actualizar = 0, onVerPatrones, onVerEmitidos }) {
   const baseId = useId();
   const [desde, setDesde] = useState(inicioDelAnio);
   const [hasta, setHasta] = useState('');
   const [q, setQ] = useState('');
   const [tecnico, setTecnico] = useState('');
   const [calidad, setCalidad] = useState('');
+  const [etapa, setEtapa] = useState('');
+  const [entrega, setEntrega] = useState(null);
   const [abiertos, setAbiertos] = useState(() => new Set());
   // Con pocos grupos (por ejemplo, al buscar un SECA) se muestran abiertos
   // salvo que se cierren a mano.
@@ -264,12 +324,29 @@ export function ServiciosPanel({ onAbrir, actualizar = 0, onVerPatrones }) {
   const tecnicos = useMemo(() => tecnicosDe(servicios), [servicios]);
   const porTexto = useMemo(() => filtrarServicios(servicios, { q, tecnico }), [servicios, q, tecnico]);
   const conteos = useMemo(() => contarCalidades(porTexto), [porTexto]);
-  const visibles = useMemo(() => filtrarServicios(porTexto, { calidad }), [porTexto, calidad]);
+  // El avance se cuenta sobre la búsqueda (periodo, texto, técnico), no
+  // sobre los filtros de calidad o de etapa: así no cambia al filtrar.
+  const cuenta = useMemo(() => contarEtapas(porTexto), [porTexto]);
+  const porSeca = useMemo(() => {
+    const mapa = new Map();
+    for (const servicio of porTexto) {
+      const clave = claveSeca(servicio);
+      if (!mapa.has(clave)) mapa.set(clave, []);
+      mapa.get(clave).push(servicio);
+    }
+    return new Map([...mapa].map(([clave, lista]) => [clave, { cuenta: contarEtapas(lista), porEntregar: porEntregar(lista) }]));
+  }, [porTexto]);
+  const visibles = useMemo(
+    () => filtrarPorEtapa(filtrarServicios(porTexto, { calidad }), etapa),
+    [porTexto, calidad, etapa],
+  );
   const grupos = useMemo(() => agruparPorSeca(visibles), [visibles]);
+  const entregas = Boolean(data?.entregas);
+  const puedeEntregar = Boolean(data?.permisos?.entregar);
   const pocos = grupos.length > 0 && grupos.length <= 2;
   const estaAbierto = (clave) => abiertos.has(clave) || (pocos && !cerrados.has(clave));
   const algunoAbierto = grupos.some(grupo => estaAbierto(grupo.clave));
-  const hayFiltros = Boolean(q || tecnico || calidad || hasta || desde !== inicioDelAnio());
+  const hayFiltros = Boolean(q || tecnico || calidad || etapa || hasta || desde !== inicioDelAnio());
 
   const alternar = (clave) => {
     const abrir = !estaAbierto(clave);
@@ -293,6 +370,7 @@ export function ServiciosPanel({ onAbrir, actualizar = 0, onVerPatrones }) {
     setQ('');
     setTecnico('');
     setCalidad('');
+    setEtapa('');
     setDesde(inicioDelAnio());
     setHasta('');
   };
@@ -301,6 +379,12 @@ export function ServiciosPanel({ onAbrir, actualizar = 0, onVerPatrones }) {
     <div className="flex flex-col gap-4">
       <h2 className="sr-only">Servicios de calibración de ServiceMET</h2>
       <AvisoPatrones onVer={onVerPatrones} />
+
+      {/* El resumen va primero, como en Soporte técnico: la barra y su leyenda
+          filtran la lista por etapa. */}
+      {data && servicios.length > 0 && (
+        <ProgresoCertificados cuenta={cuenta} etapa={etapa} onEtapa={setEtapa} entregas={entregas} onVerLibro={onVerEmitidos} />
+      )}
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -410,20 +494,39 @@ export function ServiciosPanel({ onAbrir, actualizar = 0, onVerPatrones }) {
             </button>
           </div>
           <div className={cn('flex flex-col gap-2.5 transition-opacity', loading && 'opacity-60')}>
-            {grupos.map(grupo => (
-              <Grupo
-                key={grupo.clave}
-                grupo={grupo}
-                abierto={estaAbierto(grupo.clave)}
-                onToggle={() => alternar(grupo.clave)}
-                onOpen={servicio => onAbrir(servicio.codigo)}
-              />
-            ))}
+            {grupos.map((grupo) => {
+              const seca = porSeca.get(grupo.clave);
+              const paraEntregar = puedeEntregar ? seca?.porEntregar || [] : [];
+              return (
+                <Grupo
+                  key={grupo.clave}
+                  grupo={grupo}
+                  cuenta={seca?.cuenta}
+                  entregas={entregas}
+                  paraEntregar={paraEntregar}
+                  abierto={estaAbierto(grupo.clave)}
+                  onToggle={() => alternar(grupo.clave)}
+                  onOpen={servicio => onAbrir(servicio.codigo)}
+                  onEntregar={() => setEntrega({
+                    titulo: `SECA ${grupo.clave} · ${lista(grupo.clientes, 1)}`,
+                    certificados: certificadosParaEntrega(paraEntregar),
+                  })}
+                />
+              );
+            })}
           </div>
         </>
       )}
 
       {aprobadores && <AprobadoresModal onClose={() => setAprobadores(false)} />}
+      {entrega && (
+        <EntregaModal
+          titulo={entrega.titulo}
+          certificados={entrega.certificados}
+          onClose={() => setEntrega(null)}
+          onDone={reload}
+        />
+      )}
     </div>
   );
 }

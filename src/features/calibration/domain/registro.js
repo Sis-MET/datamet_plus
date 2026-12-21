@@ -6,10 +6,11 @@ export const ESTADOS_REGISTRO = {
   PENDIENTE: { label: 'Pendiente', tone: 'muted', descripcion: 'Aún no se elaboró el registro.' },
   BORRADOR: { label: 'Borrador', tone: 'warning', descripcion: 'En elaboración.' },
   EN_REVISION: { label: 'En revisión', tone: 'info', descripcion: 'Espera la revisión del jefe de Calibración o de un aprobador.' },
-  OBSERVADO: { label: 'Observado', tone: 'danger', descripcion: 'Quien lo revisó lo devolvió con una observación.' },
+  // Mismo nombre que la etapa del seguimiento (domain/seguimiento.js).
+  OBSERVADO: { label: 'Devuelto', tone: 'danger', descripcion: 'Quien lo revisó lo devolvió con una observación: hay que corregirlo y enviarlo de nuevo.' },
   APROBADO: { label: 'Aprobado', tone: 'success', descripcion: 'Revisado y aprobado: falta autorizar el certificado.' },
-  AUTORIZADO: { label: 'Autorizado', tone: 'info', descripcion: 'Certificado autorizado: falta subir el PDF firmado.' },
-  EMITIDO: { label: 'Emitido', tone: 'success', descripcion: 'Certificado firmado y archivado.' },
+  AUTORIZADO: { label: 'Por firmar', tone: 'info', descripcion: 'Certificado autorizado: falta subir el PDF firmado.' },
+  EMITIDO: { label: 'Emitido', tone: 'success', descripcion: 'Certificado firmado y archivado en «Certificados emitidos».' },
 };
 
 export const ACCIONES_REGISTRO = {
@@ -18,12 +19,13 @@ export const ACCIONES_REGISTRO = {
   ENVIO: 'Enviado a revisión',
   RETIRO: 'Retirado de revisión',
   APROBACION: 'Aprobado',
-  OBSERVACION: 'Observado',
+  OBSERVACION: 'Devuelto con observación',
   REAPERTURA: 'Reabierto',
   AUTORIZACION: 'Certificado autorizado',
   ANULACION: 'Autorización anulada',
   EMISION: 'Certificado emitido',
   REVISION: 'Revisión del certificado',
+  ENTREGA: 'Entregado al cliente',
 };
 
 export const ESTADOS_EMISION = {
@@ -36,6 +38,7 @@ export const ESTADOS_EMISION = {
 export const CLASES_INSTRUMENTO = ['I', 'II', 'III', 'IIII'];
 
 const FIJAS = {
+  entrega: 'Entrega al cliente',
   personal: 'Técnico', n_reca: 'N.º de RECA', sticker: 'Sticker', fecha_servicio: 'Fecha del servicio',
   tipo_equipo: 'Tipo de instrumento', marca: 'Marca', modelo: 'Modelo', serie: 'Serie', cod_int: 'Código interno',
   ubicacion: 'Ubicación', unidades: 'Unidad', n_celdas: 'Celdas de carga',

@@ -159,6 +159,7 @@ export function EquipmentModal({
   onCorregirCertificado,
   onRevisarCertificado,
   onAnularCertificado,
+  onVerDatosCertificado,
   onEditarDatos,
   onDarDeBaja,
   onAbrirPatron,
@@ -400,6 +401,7 @@ export function EquipmentModal({
               canEdit={canEdit}
               onCorregir={onCorregirCertificado}
               onAnular={onAnularCertificado}
+              onVerDatos={onVerDatosCertificado}
             />
           </div>
         </ModalSection>

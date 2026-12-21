@@ -26,6 +26,8 @@ const reiniciar = () => {
     registro: {
       id: 7, codigo_registro: 'SRV-1', datos: '{}', estado: 'APROBADO', huella: 'H', version: 3,
       creado_en: '2026-11-02T14:00:00', revision_motivo: null,
+      // El cálculo guardado al aprobar (el mismo que da hoy).
+      resultado: JSON.stringify(calculo),
     },
     emisiones: [],
     historial: [],
@@ -38,6 +40,9 @@ class Request {
     const r = (filas) => ({ recordset: structuredClone(filas) });
     // Sin versiones del método: rige la inicial (fase 6).
     if (q.includes('FROM dbo.CAL_METODO_VERSIONES')) return r([]);
+    // Sin la migración 041 (entregas).
+    if (q.includes('COL_LENGTH')) return r([{ largo: null }]);
+    if (q.includes('SELECT resultado FROM dbo.CAL_REGISTROS')) return r([{ resultado: estado.registro.resultado }]);
     if (q.includes('FROM dbo.CAL_EMISIONES WHERE registro_id')) {
       return r(estado.emisiones.map(e => ({ ...e, autorizado_en: '2026-11-03T13:00:00', emitido_en: e.emitido_por ? '2026-11-04T13:00:00' : null })));
     }
@@ -152,6 +157,20 @@ test('autorizar, subir el firmado, reemitir y anular', async () => {
   estado.otros = [{ numero: '0051-C01-30-26' }];
   await assert.rejects(emision.autorizar('SRV-1', usuario), /ya es del certificado/);
   estado.otros = [];
+  // Si con los datos de hoy de los patrones el cálculo ya no es el aprobado
+  // (otro certificado del juego, una pieza corregida), no se autoriza.
+  const aprobado = structuredClone(calculo);
+  aprobado.juegos[0].certificado = 'LP-CC-M-0100-2025';
+  const punto = aprobado.puntos.find(p => p.calculado);
+  punto.presentacion.error += 0.01;
+  estado.registro.resultado = JSON.stringify(aprobado);
+  await assert.rejects(emision.autorizar('SRV-1', usuario), (error) => {
+    assert.equal(error.statusCode, 409);
+    assert.match(error.message, /ya no es el que se aprobó/);
+    assert.match(error.message, /Pesas patrón: F1-TEST \(cert\. LP-CC-M-0100-2025\) → F1-TEST \(cert\. sin n\.º\)/);
+    return true;
+  });
+  estado.registro.resultado = JSON.stringify(calculo);
 
   const autorizado = await emision.autorizar('SRV-1', usuario);
   assert.deepEqual(autorizado, { codigo: 'SRV-1', estado: 'AUTORIZADO', numero: '0051-C01-30-26', emision: 1 });

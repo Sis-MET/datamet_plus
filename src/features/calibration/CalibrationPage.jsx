@@ -51,6 +51,7 @@ import { CompliancePanel } from './components/CompliancePanel';
 import { ServiceMetPanel } from './components/ServiceMetPanel';
 import { MetodoPagina } from './components/metodo/MetodoPagina';
 import { EmitidosPanel } from './components/emitidos/EmitidosPanel';
+import { CertificadoDatosModal } from './components/CertificadoDatosModal';
 import { PatronesPanel } from './components/patrones/PatronesPanel';
 import { ValidacionPagina } from './components/validacion/ValidacionPagina';
 import { TiemposPanel } from '../tiempos/components/TiemposPanel';
@@ -319,7 +320,10 @@ export function CalibrationPage() {
         />
       )}
       {tab === 'emitidos' && (
-        <EmitidosPanel onAbrir={(codigo, pestana) => navegar(`${rutaDe('calibration', 'certificados', codigo)}${pestana ? `#${pestana}` : ''}`, { transicion: 'panel', alCambiar: () => window.scrollTo({ top: 0 }) })} />
+        <EmitidosPanel
+          onAbrir={(codigo, pestana) => navegar(`${rutaDe('calibration', 'certificados', codigo)}${pestana ? `#${pestana}` : ''}`, { transicion: 'panel', alCambiar: () => window.scrollTo({ top: 0 }) })}
+          onVerSeguimiento={() => navegar(rutaDe('calibration', 'certificados'), { transicion: 'panel' })}
+        />
       )}
       {tab === 'certificados' && (
         <>
@@ -341,6 +345,7 @@ export function CalibrationPage() {
               actualizar={vueltaRegistro}
               onAbrir={codigo => irADetalle([codigo], { alCambiar: () => window.scrollTo({ top: 0 }) })}
               onVerPatrones={() => navegar(rutaDe('calibration', 'patrones'), { transicion: 'panel', alCambiar: () => window.scrollTo({ top: 0 }) })}
+              onVerEmitidos={() => navegar(rutaDe('calibration', 'emitidos'), { transicion: 'panel', alCambiar: () => window.scrollTo({ top: 0 }) })}
             />
           </div>
         </>
@@ -589,6 +594,7 @@ export function CalibrationPage() {
           onCorregirCertificado={() => openSub('certificado', fichaEquipo, { mode: 'corregir' })}
           onRevisarCertificado={() => openSub('revisar', fichaEquipo)}
           onAnularCertificado={(anterior) => openSub('anular', fichaEquipo, { anterior })}
+          onVerDatosCertificado={(certificado) => openSub('datosCertificado', fichaEquipo, { certificadoId: certificado.id })}
           onEditarDatos={() => openSub('datos', fichaEquipo)}
           onDarDeBaja={() => openSub('baja', fichaEquipo)}
           onAbrirPatron={() => openSub('patron', fichaEquipo)}
@@ -660,6 +666,19 @@ export function CalibrationPage() {
           canEdit={canEdit}
           onClose={closeSub}
           onSaved={equipmentChanged}
+        />
+      )}
+      {sub?.type === 'datosCertificado' && subEquipo && (
+        <CertificadoDatosModal
+          key={`datos-${sub.certificadoId}`}
+          equipoId={subEquipo.id}
+          certificadoId={sub.certificadoId}
+          onClose={closeSub}
+          onAbrirRegistro={(codigo) => {
+            setSub(null);
+            setFicha(null);
+            navegar(rutaDe('calibration', 'certificados', codigo), { transicion: 'panel', alCambiar: () => window.scrollTo({ top: 0 }) });
+          }}
         />
       )}
       {sub?.type === 'datos' && subEquipo && (

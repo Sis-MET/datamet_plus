@@ -43,6 +43,8 @@ export const calibrationApi = {
   revisarCertificado: (id, body) => write(api.post(`${BASE}/equipos/${id}/certificados/vigente/revision`, body)),
   // Patrón: tipo, clase, piezas y valores del certificado vigente (migración 016).
   patron: (id) => unwrap(api.get(`${BASE}/equipos/${id}/patron`)),
+  // Datos de un certificado del equipo (vigente o anterior) y los servicios que lo usaron.
+  datosCertificado: (id, certificadoId) => unwrap(api.get(`${BASE}/equipos/${id}/certificados/${certificadoId}`)),
   savePatron: (id, body) => write(api.put(`${BASE}/equipos/${id}/patron`, body)).then(response => response.data),
 
   // Servicios de calibración que subió ServiceMET, con su modelo y avisos (fase 2).
@@ -63,6 +65,8 @@ export const calibrationApi = {
     params: fechaFirma ? { fechaFirma } : undefined, timeout: 120000,
   })).then(response => response.data),
   abrirRevisionCertificado: (codigo, body) => write(api.post(`${BASE}/registros/${encodeURIComponent(codigo)}/revision-certificado`, body)),
+  // Entrega al cliente de uno o varios certificados emitidos.
+  registrarEntrega: (body) => write(api.post(`${BASE}/entregas`, body)),
   pdfCertificado: (codigo, emision) => api.blob(`${BASE}/registros/${encodeURIComponent(codigo)}/emisiones/${emision}/pdf`, { timeout: 60000 }),
   enviarRegistro: (codigo) => write(api.post(`${BASE}/registros/${encodeURIComponent(codigo)}/envio`, {})),
   retirarRegistro: (codigo) => write(api.post(`${BASE}/registros/${encodeURIComponent(codigo)}/retiro`, {})),

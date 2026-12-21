@@ -24,6 +24,8 @@ router.get('/personal', controller.getPersonal);
 router.post('/vista-previa', controller.previewDates);
 router.get('/equipos/:id/historial', controller.getEquipoHistorial);
 router.get('/equipos/:id/patron', controller.getPatron);
+// Datos de un certificado del equipo (vigente o anterior) y los servicios que lo usaron.
+router.get('/equipos/:id/certificados/:certificado', controller.getDatosCertificado);
 router.get('/actividades/:id/historial', controller.getActividadHistorial);
 router.get('/eventos/historial', controller.getEventoHistorial);
 // Servicios de calibración que subió ServiceMET, con su modelo y avisos.
@@ -79,6 +81,8 @@ router.post('/registros/:codigo/autorizacion', controller.autorizarCertificado);
 router.post('/registros/:codigo/autorizacion/anulacion', controller.anularAutorizacion);
 router.post('/registros/:codigo/firmado', express.raw({ type: 'application/pdf', limit: '30mb' }), controller.subirFirmado);
 router.post('/registros/:codigo/revision-certificado', controller.abrirRevisionCertificado);
+// Entrega al cliente de los certificados emitidos (uno o varios a la vez).
+router.post('/entregas', controller.registrarEntrega);
 router.post('/actividades', controller.createActividad);
 router.put('/actividades/:id', controller.updateActividad);
 router.delete('/actividades/:id', controller.deleteActividad);

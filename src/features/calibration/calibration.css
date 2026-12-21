@@ -594,6 +594,9 @@ button.cal-tl-label:focus-visible { outline-offset: -2px; }
 .cal-table tbody tr { cursor: pointer; transition: background-color 120ms ease-out; }
 .cal-table tbody tr:hover td { background: rgb(var(--c-fg) / 0.02); }
 .cal-table tbody tr[data-selected='true'] td { background: rgb(var(--c-brand) / 0.08); }
+/* Tabla de solo lectura (valores de un certificado): las filas no se abren. */
+.cal-table-static tbody tr { cursor: default; }
+.cal-table-static tbody tr:hover td { background: transparent; }
 .cal-table td small {
   display: block;
   margin-top: 2px;
@@ -706,6 +709,147 @@ button.cal-tl-label:focus-visible { outline-offset: -2px; }
 
   .cal-facts { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ═══ Seguimiento de los certificados (Registro y emisión) ═══
+   Pendiente es lo que falta: va en gris, como el fondo de un medidor, para
+   que la barra se lea como avance (una barra toda pendiente se ve vacía, no
+   llena). Cada etapa ganada tiene su color: violeta (en revisión), turquesa
+   (aprobado), azul (emitido) y verde (entregado). Devuelto lleva el rojo de
+   estado y siempre va con ícono y texto. Los colores están validados para
+   daltonismo y contraste sobre la superficie de cada tema (los vecinos en la
+   barra se distinguen; verde y rojo solo se tocan si no hay aprobados ni
+   emitidos, y el rojo lleva su ícono). El texto sobre cada tramo usa la
+   tinta que mejor contrasta. */
+.cal-etapa-PENDIENTE { --etapa: #dfe1e6; --etapa-ink: #2b2b2e; }
+.cal-etapa-EN_REVISION { --etapa: #9887ef; --etapa-ink: #0a0a0c; }
+.cal-etapa-DEVUELTO { --etapa: #dc3c3d; --etapa-ink: #fff; }
+.cal-etapa-APROBADO { --etapa: #00b894; --etapa-ink: #0a0a0c; }
+.cal-etapa-EMITIDO { --etapa: #1757ac; --etapa-ink: #fff; }
+.cal-etapa-ENTREGADO { --etapa: #008a17; --etapa-ink: #fff; }
+.dark .cal-etapa-PENDIENTE { --etapa: #3a3b43; --etapa-ink: #f4f4f6; }
+.dark .cal-etapa-EN_REVISION { --etapa: #9887ef; --etapa-ink: #0a0a0c; }
+.dark .cal-etapa-DEVUELTO { --etapa: #eb6263; --etapa-ink: #0a0a0c; }
+.dark .cal-etapa-APROBADO { --etapa: #0ea5a0; --etapa-ink: #0a0a0c; }
+.dark .cal-etapa-EMITIDO { --etapa: #2370cd; --etapa-ink: #fff; }
+.dark .cal-etapa-ENTREGADO { --etapa: #6aa81f; --etapa-ink: #0a0a0c; }
+[class*='cal-etapa-'] { --tone: var(--etapa); }
+
+/* Barra alta del periodo: un tramo por etapa, 2 px de superficie entre
+   tramos, el porcentaje dentro cuando cabe. Cada tramo filtra la lista. */
+.cal-prog {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 28px;
+}
+.cal-prog-vacia {
+  border-radius: 4px;
+  background: rgb(var(--c-fg) / 0.06);
+}
+.cal-prog > button {
+  display: flex;
+  min-width: 6px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--etapa);
+  color: var(--etapa-ink);
+  font-size: 11.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transition: opacity 150ms ease-out, filter 150ms ease-out;
+}
+.cal-prog > button:hover { filter: brightness(1.06) saturate(1.05); }
+.cal-prog > button:focus-visible { outline-offset: 2px; }
+.cal-prog[data-filtrada='true'] > button:not([aria-pressed='true']) { opacity: 0.25; }
+.cal-prog-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  z-index: 10;
+  width: max-content;
+  max-width: 260px;
+  padding: 8px 10px;
+  border: 1px solid rgb(var(--c-line));
+  border-radius: 10px;
+  background: rgb(var(--c-surface));
+  box-shadow: var(--shadow-pop);
+  color: rgb(var(--c-fg-muted));
+  font-size: 12px;
+  line-height: 1.4;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.cal-prog-tip strong { color: rgb(var(--c-fg)); font-weight: 650; }
+
+/* Porcentaje junto al número grande, teñido con el color de su etapa. */
+.cal-pill {
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--etapa) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--etapa) 35%, transparent);
+  color: rgb(var(--c-fg));
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+/* Barra fina por SECA: sin texto, redondeada; el texto va a su lado. */
+.cal-prog-fina {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 9999px;
+}
+.cal-prog-fina > span { min-width: 3px; background: var(--etapa); }
+.cal-prog-fina-vacia { background: rgb(var(--c-fg) / 0.08); }
+
+/* Leyenda que filtra: muestra de color + etapa + cantidad. */
+.cal-swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--etapa);
+}
+
+/* Pasos de cada certificado: enviado, aprobado, firmado, entregado. */
+.cal-pasos { display: inline-flex; align-items: center; }
+.cal-paso {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid rgb(var(--c-line-strong));
+  border-radius: 9999px;
+  background: rgb(var(--c-surface));
+}
+.cal-paso[data-estado='hecho'] { border-color: var(--etapa); background: var(--etapa); }
+.cal-paso[data-estado='actual'] {
+  border-color: var(--etapa);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--etapa) 22%, transparent);
+}
+.cal-paso[data-estado='devuelto'] { border-color: #dc3c3d; background: #dc3c3d; }
+.dark .cal-paso[data-estado='devuelto'] { border-color: #eb6263; background: #eb6263; }
+.cal-paso-linea {
+  flex: none;
+  width: 12px;
+  height: 2px;
+  background: rgb(var(--c-line-strong));
+}
+.cal-paso-linea[data-hecho='true'] { background: var(--etapa); }
+
+/* Línea de seguimiento del registro: los mismos pasos, con nombre y fecha. */
+.cal-linea {
+  display: grid;
+  grid-template-columns: repeat(var(--pasos, 4), minmax(0, 1fr));
+  gap: 0;
+}
+.cal-linea > li { min-width: 0; padding-right: 10px; }
+.cal-linea > li:last-child { padding-right: 0; }
+.cal-linea-marca { display: flex; align-items: center; height: 14px; }
+.cal-linea .cal-paso-linea { flex: 1 1 auto; width: auto; margin: 0 6px; }
 
 /* Resultados del cálculo: cuando la tabla no cabe (columna angosta junto a la
    vista previa), la conformidad, que es el veredicto, queda fija a la derecha

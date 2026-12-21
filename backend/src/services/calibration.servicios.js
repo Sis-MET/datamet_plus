@@ -121,19 +121,87 @@ const filtrosSql = (request, { desde, hasta, q }) => {
   return condiciones.join(' AND ');
 };
 
-/** Estado del registro de cada servicio; vacío sin la migración 018. */
-const estadosDeRegistros = async () => {
-  const existe = await getPool().request().query("SELECT OBJECT_ID('dbo.CAL_REGISTROS', 'U') AS id");
-  if (existe.recordset[0].id == null) return new Map();
-  const result = await getPool().request().query('SELECT codigo_registro, estado FROM dbo.CAL_REGISTROS');
-  return new Map(result.recordset.map(row => [row.codigo_registro, row.estado]));
+// ─── Seguimiento de los certificados ───────────────────────────────────────
+
+/**
+ * Etapas del seguimiento de un certificado, en orden. Devuelto es la
+ * excepción: el revisor lo devolvió con una observación.
+ */
+const ETAPAS = ['PENDIENTE', 'EN_REVISION', 'DEVUELTO', 'APROBADO', 'EMITIDO', 'ENTREGADO'];
+
+/**
+ * Etapa de un servicio según el estado de su registro y su emisión vigente
+ * (firmada). Con una emisión vigente cuenta como emitido (o entregado) aunque
+ * se esté reemitiendo: el cliente ya tiene un certificado válido.
+ */
+const etapaDe = ({ estado = 'PENDIENTE', vigente = null } = {}) => {
+  if (vigente) return vigente.entrega ? 'ENTREGADO' : 'EMITIDO';
+  switch (estado) {
+    case 'EN_REVISION': return 'EN_REVISION';
+    case 'OBSERVADO': return 'DEVUELTO';
+    case 'APROBADO':
+    case 'AUTORIZADO': return 'APROBADO';
+    case 'EMITIDO': return 'EMITIDO';
+    default: return 'PENDIENTE';
+  }
 };
+
+/**
+ * Seguimiento de cada servicio con registro: estado, emisión vigente
+ * (n.º, emisión, firma y entrega) y si hay una emisión por firmar. Vacío sin
+ * la migración 018; sin entregas antes de la 041.
+ */
+const seguimientoDeRegistros = async () => {
+  const pool = getPool();
+  const tablas = (await pool.request().query(`SELECT OBJECT_ID('dbo.CAL_REGISTROS', 'U') AS registros,
+    OBJECT_ID('dbo.CAL_EMISIONES', 'U') AS emisiones`)).recordset[0];
+  if (tablas.registros == null) return new Map();
+  if (tablas.emisiones == null) {
+    const result = await pool.request().query('SELECT codigo_registro, estado FROM dbo.CAL_REGISTROS');
+    return new Map(result.recordset.map(row => [row.codigo_registro, { estado: row.estado, vigente: null, porFirmar: null }]));
+  }
+  const { COLUMNAS_ENTREGA, entregaDe, hayEntregas } = require('./calibration.entregas');
+  const entregas = await hayEntregas();
+  const result = await pool.request().query(`
+    SELECT r.codigo_registro, r.estado, v.numero, v.emision, v.firma_fecha${entregas ? ', v.entrega_fecha, v.entrega_medio, v.entrega_destino, v.entrega_obs, v.entregado_por, v.entregado_nombre, v.entregado_en' : ''},
+      a.numero AS por_firmar_numero, a.emision AS por_firmar_emision
+    FROM dbo.CAL_REGISTROS r
+    OUTER APPLY (
+      SELECT TOP 1 e.numero, e.emision, CONVERT(varchar(10), e.firma_fecha, 23) AS firma_fecha${entregas ? `, ${COLUMNAS_ENTREGA('e')}` : ''}
+      FROM dbo.CAL_EMISIONES e WHERE e.registro_id = r.id AND e.estado = 'EMITIDO' ORDER BY e.emision DESC
+    ) v
+    OUTER APPLY (
+      SELECT TOP 1 e.numero, e.emision FROM dbo.CAL_EMISIONES e WHERE e.registro_id = r.id AND e.estado = 'AUTORIZADO'
+    ) a`);
+  return new Map(result.recordset.map(row => [row.codigo_registro, {
+    estado: row.estado,
+    vigente: row.numero ? { numero: row.numero, emision: row.emision, firmaFecha: row.firma_fecha, entrega: entregaDe(row) } : null,
+    porFirmar: row.por_firmar_numero ? { numero: row.por_firmar_numero, emision: row.por_firmar_emision } : null,
+  }]));
+};
+
+/** Lo que la lista muestra del certificado de un servicio. */
+const seguimientoPublico = ({ estado = 'PENDIENTE', vigente = null, porFirmar = null } = {}, entregas = false) => ({
+  etapa: etapaDe({ estado, vigente }),
+  // Se está reemitiendo: tiene una emisión vigente y el registro volvió a trabajarse.
+  reemision: Boolean(vigente) && estado !== 'EMITIDO',
+  certificado: vigente || porFirmar ? {
+    numero: (vigente || porFirmar).numero,
+    emision: vigente?.emision ?? null,
+    firmaFecha: vigente?.firmaFecha ?? null,
+    entrega: vigente?.entrega ?? null,
+    porFirmar: porFirmar?.emision ?? null,
+  } : null,
+  // Sin la migración 041 no hay paso de entrega.
+  entregas,
+});
 
 /**
  * Resumen de un servicio para la lista: identificación, cliente,
  * instrumento, técnico reconocido y cuántos avisos tiene por nivel.
+ * `seguimiento`: la etapa del certificado (seguimientoPublico).
  */
-const resumenDe = (modelo, avisos, versiones = 1, estado = 'PENDIENTE') => {
+const resumenDe = (modelo, avisos, versiones = 1, estado = 'PENDIENTE', seguimiento = seguimientoPublico({ estado })) => {
   const { servicio, cliente, instrumento } = modelo;
   const cuenta = (nivel) => avisos.filter(aviso => aviso.nivel === nivel).length;
   return {
@@ -174,6 +242,8 @@ const resumenDe = (modelo, avisos, versiones = 1, estado = 'PENDIENTE') => {
     },
     // Estado del registro de calibración (migración 018); PENDIENTE si aún no tiene.
     estado,
+    // Etapa del certificado, n.º y entrega (seguimiento).
+    ...seguimiento,
     versiones,
   };
 };
@@ -186,19 +256,23 @@ const resumenDe = (modelo, avisos, versiones = 1, estado = 'PENDIENTE') => {
 const listarServicios = async ({ desde = null, hasta = null, q = null, tecnico = null } = {}) => {
   const request = getPool().request();
   const where = filtrosSql(request, { desde, hasta, q });
-  const [result, contexto, estados] = await Promise.all([
+  const [result, contexto, seguimiento] = await Promise.all([
     request.query(`${VIGENTES} SELECT * FROM vigentes WHERE ${where} ORDER BY fecha_servicio DESC, seca, codigo_registro`),
     cargarContexto(),
-    estadosDeRegistros(),
+    seguimientoDeRegistros(),
   ]);
+  const entregas = await require('./calibration.entregas').hayEntregas().catch(() => false);
   const servicios = result.recordset.map((fila) => {
     const { modelo, avisos } = modeloDeFila(fila, contexto);
-    return resumenDe(modelo, avisos, fila.versiones, estados.get(fila.codigo_registro) || 'PENDIENTE');
+    const actual = seguimiento.get(fila.codigo_registro) || { estado: 'PENDIENTE' };
+    return resumenDe(modelo, avisos, fila.versiones, actual.estado, seguimientoPublico(actual, entregas));
   });
   return {
     servicios: tecnico
       ? servicios.filter(servicio => servicio.tecnico.usuario && clave(servicio.tecnico.usuario) === clave(tecnico))
       : servicios,
+    // Sin la migración 041 no se registra la entrega al cliente.
+    entregas,
   };
 };
 
@@ -218,6 +292,11 @@ const usosDePatrones = async ({ desde = null, hasta = null } = {}) => {
     return {
       codigo: fila.codigo_registro,
       fecha: modelo.servicio.fecha,
+      // Para mostrar el servicio (datos de un certificado de patrón).
+      seca: modelo.servicio.seca?.libro || modelo.servicio.seca?.original || null,
+      reca: modelo.servicio.reca?.texto || modelo.servicio.reca?.original || null,
+      cliente: modelo.cliente.razonSocial || modelo.cliente.nombre || null,
+      instrumento: [modelo.instrumento.codigoMetrica, modelo.instrumento.tipo, modelo.instrumento.marca].filter(Boolean).join(' · ') || null,
       patrones: [
         ...modelo.patrones.juegos.map(p => ({ ...p, uso: 'PESAS' })),
         ...modelo.patrones.ambiente.map(p => ({ ...p, uso: 'AMBIENTE' })),
@@ -298,6 +377,10 @@ const revisarServicios = async ({ desde = null, hasta = null } = {}) => {
 };
 
 module.exports = {
+  ETAPAS,
+  etapaDe,
+  seguimientoDeRegistros,
+  seguimientoPublico,
   cargarContexto,
   resumenDe,
   filaVigente,
