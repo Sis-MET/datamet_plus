@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AlertOctagon, AlertTriangle, Download, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, ChevronRight, Download, Loader2, ZoomIn, ZoomOut } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '../../../../shared/utils/cn';
 import { Button } from '../../../../shared/components/ui/Button';
@@ -116,6 +116,44 @@ function Lista({ items, tono }) {
 }
 
 /**
+ * Lo que falta para autorizar el certificado. En rojo solo cuando autorizar
+ * (o aprobar, que pide lo mismo) es el paso siguiente; antes es un aviso de lo
+ * que vendrá, en ámbar y plegado junto a la vista previa, para no competir con
+ * lo que hay que hacer ahora (enviarlo a revisión).
+ */
+function Pendientes({ bloqueos = [], avisos = [], urgente, plegado }) {
+  const Icono = urgente ? AlertOctagon : AlertTriangle;
+  const titulo = bloqueos.length > 0
+    ? `Para autorizar el certificado: ${bloqueos.length === 1 ? '1 pendiente' : `${bloqueos.length} pendientes`}`
+    : null;
+  const contenido = (
+    <>
+      <Lista items={bloqueos} tono={urgente ? 'danger' : 'warning'} />
+      <Lista items={avisos} tono="warning" />
+      {!bloqueos.length && !avisos.length && <p className="text-[12px] text-fg-muted">Nada pendiente para emitirlo.</p>}
+    </>
+  );
+  if (plegado && titulo) {
+    return (
+      <details open={urgente} className="group rounded-xl border border-line bg-surface px-3 py-2">
+        <summary className="flex cursor-pointer list-none items-center gap-2 text-[12.5px] font-semibold text-fg [&::-webkit-details-marker]:hidden">
+          <Icono className={cn('h-3.5 w-3.5 flex-none', urgente ? 'text-danger' : 'text-warning')} aria-hidden="true" />
+          {titulo}
+          <ChevronRight className="ml-auto h-3.5 w-3.5 flex-none text-fg-subtle transition-transform group-open:rotate-90" aria-hidden="true" />
+        </summary>
+        <div className="mt-2 flex flex-col gap-1">{contenido}</div>
+      </details>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface px-3 py-2.5">
+      {titulo && <p className="text-[12.5px] font-semibold text-fg">{titulo}</p>}
+      {contenido}
+    </div>
+  );
+}
+
+/**
  * El pre-informe: el certificado tal como saldría, con los cambios que aún
  * no se guardan (se recalcula en el servidor al dejar de escribir). Elige
  * entre el modelo actual (hoja CERT) y el sugerido; descarga el PDF.
@@ -185,11 +223,12 @@ export function PreviaCertificado({ codigo, version, estado, cambios, pendientes
       </p>
       {fallo && <p className="rounded-xl border border-danger/30 bg-danger/5 px-3 py-2 text-[12.5px] text-danger" role="alert">{fallo}</p>}
       {previa && (completo || previa.bloqueos?.length > 0) && (
-        <div className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface px-3 py-2.5">
-          <Lista items={previa.bloqueos} tono="danger" />
-          {completo && <Lista items={previa.avisos} tono="warning" />}
-          {!previa.bloqueos?.length && !previa.avisos?.length && <p className="text-[12px] text-fg-muted">Nada pendiente para emitirlo.</p>}
-        </div>
+        <Pendientes
+          bloqueos={previa.bloqueos}
+          avisos={completo ? previa.avisos : []}
+          urgente={['EN_REVISION', 'APROBADO'].includes(estado)}
+          plegado={!completo}
+        />
       )}
       {previa ? <Hojas contenido={previa.contenido} borrador={previa.borrador} modelo={modelo} /> : !fallo && (
         <div className="flex min-h-[40vh] items-center justify-center rounded-2xl bg-surface-3" role="status" aria-label="Armando el certificado">

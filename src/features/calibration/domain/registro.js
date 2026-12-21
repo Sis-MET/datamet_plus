@@ -261,3 +261,16 @@ export const avisosParaEnvio = (avisos, calculo) => {
   const todos = ordenarAvisos([...datos, ...delCalculo]);
   return { revisar: todos.filter(a => a.nivel !== 'info'), notas: todos.filter(a => a.nivel === 'info').length };
 };
+
+/**
+ * Lo que impide enviar a revisión, con la misma regla que el servidor: un
+ * servicio que no se puede calcular o, con el emp NB 23001 pedido, la clase
+ * del instrumento sin confirmar. null si se puede enviar.
+ */
+export const bloqueoDeEnvio = (calculo) => {
+  if (!calculo?.calculado) return { motivo: 'calculo' };
+  if (calculo.clase?.requerida && !calculo.clase.registrada) {
+    return { motivo: 'clase', sugerida: calculo.clase.sugerida?.valor || null };
+  }
+  return null;
+};

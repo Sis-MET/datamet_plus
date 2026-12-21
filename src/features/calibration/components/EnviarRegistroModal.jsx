@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AlertOctagon, AlertTriangle, BadgeCheck, ChevronRight } from 'lucide-react';
-import { ETIQUETAS_SECCION, avisosParaEnvio } from '../domain/registro';
+import { ETIQUETAS_SECCION, avisosParaEnvio, bloqueoDeEnvio } from '../domain/registro';
 import { CancelButton, Modal, PrimaryButton } from './primitives';
 
 /**
@@ -14,9 +14,10 @@ export function EnviarRegistroModal({ titulo, avisos, calculo, onIr, onClose, on
   const { revisar, notas } = avisosParaEnvio(avisos, calculo);
   const calculado = Boolean(calculo?.calculado);
   // Con emp NB 23001 pedido, la clase tiene que estar confirmada en el registro.
-  const faltaClase = Boolean(calculo?.clase?.requerida && !calculo.clase.registrada);
-  const sugerida = calculo?.clase?.sugerida?.valor;
-  const bloqueado = !calculado || faltaClase;
+  const bloqueo = bloqueoDeEnvio(calculo);
+  const faltaClase = bloqueo?.motivo === 'clase';
+  const sugerida = bloqueo?.sugerida;
+  const bloqueado = Boolean(bloqueo);
 
   const confirmar = async (close) => {
     setBusy(true);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle, ArrowLeft, BadgeCheck, Calculator, Eye, FilePenLine, FileText, FileUp, History, Info, Loader2, Send, Sigma, Undo2,
+  AlertCircle, AlertOctagon, ArrowLeft, BadgeCheck, Calculator, Eye, FilePenLine, FileText, FileUp, History, Info, Loader2, Send, Sigma, Undo2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '../../../../shared/utils/cn';
@@ -9,7 +9,7 @@ import { Button } from '../../../../shared/components/ui/Button';
 import { useResource } from '../../../system/hooks/useResource';
 import { calibrationApi } from '../../api/calibration';
 import { formatDate } from '../../domain/format';
-import { ESTADOS_REGISTRO } from '../../domain/registro';
+import { ESTADOS_REGISTRO, bloqueoDeEnvio } from '../../domain/registro';
 import { SECCIONES, instrumentoTexto, seccionDeAviso } from '../../domain/servicios';
 import { CancelButton, Modal, PrimaryButton, Segmented, ToneBadge } from '../primitives';
 import { EnviarRegistroModal } from '../EnviarRegistroModal';
@@ -28,13 +28,18 @@ const MODELO_GUARDADO = 'datamet_cal_modelo_certificado';
 const leerModelo = () => (safeStorage.getItem(MODELO_GUARDADO) === 'sugerido' ? 'sugerido' : 'actual');
 
 /** Estado del registro y lo que toca hacer ahora, como la validación de Soporte. */
-function EstadoPanel({ data, pendientes, onAccion }) {
+function EstadoPanel({ data, pendientes, onAccion, onIr }) {
   const estado = ESTADOS_REGISTRO[data.estado] || ESTADOS_REGISTRO.PENDIENTE;
   const r = data.registro;
   const p = data.permisos;
   const autorizada = data.emisiones.find(e => e.estado === 'AUTORIZADO');
   const vigente = data.emisiones.find(e => e.estado === 'EMITIDO');
-  const guardaPrimero = pendientes > 0 ? 'Guarda los cambios primero' : undefined;
+  // Lo que impide enviarlo, a la vista antes de intentarlo. Con cambios sin
+  // guardar manda guardarlos: lo elegido todavía no cuenta.
+  const bloqueo = p.enviar && pendientes === 0 ? bloqueoDeEnvio(data.calculo) : null;
+  const tituloEnviar = pendientes > 0 ? 'Guarda los cambios primero'
+    : bloqueo?.motivo === 'clase' ? 'Primero confirma la clase del instrumento'
+      : bloqueo ? 'Primero corrige los errores marcados' : undefined;
   return (
     <section aria-label="Estado del registro" className="rounded-2xl border border-line bg-surface-2 px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -55,6 +60,24 @@ function EstadoPanel({ data, pendientes, onAccion }) {
           {r?.revisionMotivo && <p className="mt-2 break-words text-fg"><strong>Revisión del certificado:</strong> {r.revisionMotivo}</p>}
           {data.cambioDesdeEnvio && <p className="mt-2 text-warning">Los datos cambiaron desde el envío: hay que retirarlo y volver a enviarlo.</p>}
           {p.motivoRevisar && <p className="mt-2 text-fg-muted">{p.motivoRevisar}</p>}
+          {bloqueo && (
+            <p className="mt-2 flex items-start gap-2 text-fg">
+              <AlertOctagon className="mt-0.5 h-4 w-4 flex-none text-danger" aria-hidden="true" />
+              <span className="min-w-0">
+                {bloqueo.motivo === 'clase'
+                  ? `Para enviarlo a revisión falta confirmar la clase del instrumento${bloqueo.sugerida ? ` (se sugiere la clase ${bloqueo.sugerida})` : ''}.`
+                  : 'Para enviarlo a revisión hay que corregir los errores marcados: el servicio no se puede calcular.'}
+                {' '}
+                <button
+                  type="button"
+                  onClick={() => onIr(bloqueo.motivo === 'clase' ? 'instrumento' : null)}
+                  className="font-semibold text-info underline-offset-4 hover:underline"
+                >
+                  {bloqueo.motivo === 'clase' ? 'Ir a la clase' : 'Ver los datos'}
+                </button>
+              </span>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
           {p.retirar && <Button variant="ghost" onClick={() => onAccion('retirar')}><Undo2 className="h-4 w-4" aria-hidden="true" /> Retirar de revisión</Button>}
@@ -67,7 +90,7 @@ function EstadoPanel({ data, pendientes, onAccion }) {
               <Button onClick={() => onAccion('aprobar')}><BadgeCheck className="h-4 w-4" aria-hidden="true" /> Aprobar</Button>
             </>
           )}
-          {p.enviar && <Button onClick={() => onAccion('enviar')} disabled={pendientes > 0} title={guardaPrimero}><Send className="h-4 w-4" aria-hidden="true" /> Enviar a revisión</Button>}
+          {p.enviar && <Button onClick={() => onAccion('enviar')} disabled={pendientes > 0 || Boolean(bloqueo)} title={tituloEnviar}><Send className="h-4 w-4" aria-hidden="true" /> Enviar a revisión</Button>}
           {p.autorizar && <Button onClick={() => onAccion('autorizar')}><BadgeCheck className="h-4 w-4" aria-hidden="true" /> Autorizar certificado</Button>}
           {p.subirFirmado && <Button onClick={() => onAccion('firmado')}><FileUp className="h-4 w-4" aria-hidden="true" /> Subir PDF firmado</Button>}
         </div>
@@ -194,6 +217,12 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
 
   const volver = () => (editor.cantidad > 0 ? setSaliendo(true) : onVolver());
 
+  /** Lleva a una sección del registro (o a sus datos) para corregirla. */
+  const irASeccion = (seccion) => {
+    setTab(seccion === 'resultados' ? 'resultados' : 'datos');
+    if (seccion) setTimeout(() => document.getElementById(`registro-${seccion}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
+  };
+
   if (!data) {
     return (
       <div className="flex flex-col gap-4">
@@ -258,7 +287,7 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
         </div>
       </div>
 
-      <EstadoPanel data={data} pendientes={editor.cantidad} onAccion={accion} />
+      <EstadoPanel data={data} pendientes={editor.cantidad} onAccion={accion} onIr={irASeccion} />
 
       {!editable && data.estado !== 'PENDIENTE' && ['EN_REVISION', 'APROBADO', 'AUTORIZADO', 'EMITIDO'].includes(data.estado) && (
         <p className="flex items-center gap-2 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-[13px] text-fg-muted">
@@ -288,7 +317,7 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
               />
             </>
           )}
-          {tab === 'resultados' && <ResultadosRegistro data={data} editable={editable} onGuardar={guardarDirecto} onComoSeCalcula={() => setTab('calculo')} />}
+          {tab === 'resultados' && <ResultadosRegistro data={data} editable={editable} onGuardar={guardarDirecto} />}
           {tab === 'calculo' && <ComoSeCalcula data={data} />}
           {tab === 'vista' && previa(true)}
           {tab === 'historial' && <HistorialRegistro data={data} onVerEmision={(emision) => { setEmisionVista(emision); setTab('vista'); }} />}
@@ -336,8 +365,7 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
           calculo={data.calculo}
           onIr={(seccion) => {
             setConfirmar(null);
-            setTab(seccion === 'resultados' ? 'resultados' : 'datos');
-            setTimeout(() => document.getElementById(`registro-${seccion}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
+            irASeccion(seccion);
           }}
           onClose={() => setConfirmar(null)}
           onConfirm={async () => {

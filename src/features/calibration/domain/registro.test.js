@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  aTexto, agruparPiezas, avisosParaEnvio, camposDeSeccion, columnasCambiadas, columnasDeSeccion, etiquetaColumna, opcionesDeColumna, sumaPiezas, textoNominal,
+  aTexto, agruparPiezas, avisosParaEnvio, bloqueoDeEnvio, camposDeSeccion, columnasCambiadas, columnasDeSeccion, etiquetaColumna, opcionesDeColumna, sumaPiezas, textoNominal,
 } from './registro';
 
 describe('registro de calibración', () => {
@@ -76,5 +76,15 @@ describe('registro de calibración', () => {
     ]);
     expect(notas).toBe(2);
     expect(avisosParaEnvio([], null)).toEqual({ revisar: [], notas: 0 });
+  });
+
+  it('bloqueo del envío: sin cálculo, o con el emp NB 23001 y la clase sin confirmar', () => {
+    expect(bloqueoDeEnvio(null)).toEqual({ motivo: 'calculo' });
+    expect(bloqueoDeEnvio({ calculado: false })).toEqual({ motivo: 'calculo' });
+    expect(bloqueoDeEnvio({ calculado: true, clase: { requerida: true, registrada: false, sugerida: { valor: 'III' } } }))
+      .toEqual({ motivo: 'clase', sugerida: 'III' });
+    expect(bloqueoDeEnvio({ calculado: true, clase: { requerida: true, registrada: false } })).toEqual({ motivo: 'clase', sugerida: null });
+    expect(bloqueoDeEnvio({ calculado: true, clase: { requerida: true, registrada: true } })).toBeNull();
+    expect(bloqueoDeEnvio({ calculado: true, provisional: true, clase: { requerida: false } })).toBeNull();
   });
 });

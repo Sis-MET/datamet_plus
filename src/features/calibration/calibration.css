@@ -706,3 +706,23 @@ button.cal-tl-label:focus-visible { outline-offset: -2px; }
 
   .cal-facts { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Resultados del cálculo: cuando la tabla no cabe (columna angosta junto a la
+   vista previa), la conformidad, que es el veredicto, queda fija a la derecha
+   mientras el resto se desplaza. Los fondos repiten los de la tabla, opacos. */
+.cal-tabla-calculo { container-type: inline-size; }
+@container (max-width: 620px) {
+  .cal-tabla-calculo .cal-col-veredicto {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background-color: rgb(var(--c-surface));
+    box-shadow: inset 1px 0 0 rgb(var(--c-line));
+  }
+  .cal-tabla-calculo thead .cal-col-veredicto {
+    background-image: linear-gradient(rgb(var(--c-surface-2) / 0.6), rgb(var(--c-surface-2) / 0.6));
+  }
+  .cal-tabla-calculo tbody tr:hover > .cal-col-veredicto {
+    background-image: linear-gradient(rgb(var(--c-fg) / 0.025), rgb(var(--c-fg) / 0.025));
+  }
+}

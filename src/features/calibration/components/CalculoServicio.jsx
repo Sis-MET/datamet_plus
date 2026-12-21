@@ -111,6 +111,12 @@ export function CalculoServicio({ data, renderComposicion = null }) {
   const unidad = data.unidad || '';
   const errores = data.avisos.filter(a => a.nivel === 'error');
   const otros = data.avisos.filter(a => a.nivel !== 'error');
+  // Con el mismo k en todos los puntos (lo habitual, 2,00) la columna sobra:
+  // se dice una vez arriba de la tabla y queda lugar para la conformidad.
+  const calculados = data.puntos.filter(p => p.calculado);
+  const kComun = calculados.length > 0 && calculados.every(p => fijo(p.k, 2) === fijo(calculados[0].k, 2))
+    ? fijo(calculados[0].k, 2) : null;
+  const columnas = kComun ? 8 : 9;
 
   return (
     <div className="flex flex-col gap-4">
@@ -141,19 +147,22 @@ export function CalculoServicio({ data, renderComposicion = null }) {
       )}
 
       {data.puntos.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-line bg-surface shadow-xs">
-          <table className="w-full border-collapse text-[13px]">
+        <div className="cal-tabla-calculo overflow-x-auto rounded-xl border border-line bg-surface shadow-xs">
+          <table className="w-full whitespace-nowrap border-collapse text-[13px]">
+            <caption className="px-3 pb-1.5 pt-2 text-left text-[11.5px] text-fg-muted">
+              Valores en {unidad || 'la unidad del instrumento'}{kComun ? ` · k = ${kComun} en todos los puntos` : ''}
+            </caption>
             <thead className="bg-surface-2/60">
               <tr className="text-[12px] text-fg-muted">
                 <th className="px-3 py-2 text-right font-semibold">N.º</th>
-                <th className="px-3 py-2 text-right font-semibold">Carga</th>
-                <th className="px-3 py-2 text-right font-semibold">Indicación</th>
-                <th className="px-3 py-2 text-right font-semibold">mref</th>
-                <th className="px-3 py-2 text-right font-semibold">Error</th>
-                <th className="px-3 py-2 text-right font-semibold">U</th>
-                <th className="px-3 py-2 text-right font-semibold">k</th>
-                <th className="px-3 py-2 text-right font-semibold">Tolerancia</th>
-                <th className="px-3 py-2 text-right font-semibold">Conformidad</th>
+                <th className="px-2.5 py-2 text-right font-semibold">Carga</th>
+                <th className="px-2.5 py-2 text-right font-semibold">Indicación</th>
+                <th className="px-2.5 py-2 text-right font-semibold">mref</th>
+                <th className="px-2.5 py-2 text-right font-semibold">Error</th>
+                <th className="px-2.5 py-2 text-right font-semibold">U</th>
+                {!kComun && <th className="px-2.5 py-2 text-right font-semibold">k</th>}
+                <th className="px-2.5 py-2 text-right font-semibold">Tolerancia</th>
+                <th className="cal-col-veredicto px-3 py-2 text-right font-semibold">Conformidad</th>
               </tr>
             </thead>
             <tbody>
@@ -173,24 +182,24 @@ export function CalculoServicio({ data, renderComposicion = null }) {
                           {punto.composicion === 'ELEGIDA' && <Layers className="h-3 w-3 text-info" aria-label="Piezas elegidas a mano" />}
                         </span>
                       </td>
-                      <td className="px-3 py-1.5 text-right tabular-nums">{coma(String(punto.carga))} {unidad}</td>
+                      <td className="px-2.5 py-1.5 text-right tabular-nums">{coma(String(punto.carga))}</td>
                       {punto.calculado ? (
                         <>
-                          <td className="px-3 py-1.5 text-right tabular-nums">{fijo(punto.indicacion, decimales + 1)}</td>
-                          <td className="px-3 py-1.5 text-right tabular-nums">{fijo(punto.mref, decimales + 1)}</td>
-                          <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{fijo(punto.presentacion.error, decimales)}</td>
-                          <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{fijo(punto.presentacion.U, punto.presentacion.decimalesU ?? decimales)}</td>
-                          <td className="px-3 py-1.5 text-right tabular-nums">{fijo(punto.k, 2)}</td>
-                          <td className="px-3 py-1.5 text-right tabular-nums">{punto.tolerancia ? fijo(punto.tolerancia, decimales) : '—'}</td>
-                          <td className="px-3 py-1.5 text-right"><Conformidad conformidad={punto.conformidad} /></td>
+                          <td className="px-2.5 py-1.5 text-right tabular-nums">{fijo(punto.indicacion, decimales + 1)}</td>
+                          <td className="px-2.5 py-1.5 text-right tabular-nums">{fijo(punto.mref, decimales + 1)}</td>
+                          <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums">{fijo(punto.presentacion.error, decimales)}</td>
+                          <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums">{fijo(punto.presentacion.U, punto.presentacion.decimalesU ?? decimales)}</td>
+                          {!kComun && <td className="px-2.5 py-1.5 text-right tabular-nums">{fijo(punto.k, 2)}</td>}
+                          <td className="px-2.5 py-1.5 text-right tabular-nums">{punto.tolerancia ? fijo(punto.tolerancia, decimales) : '—'}</td>
+                          <td className="cal-col-veredicto px-3 py-1.5 text-right"><Conformidad conformidad={punto.conformidad} /></td>
                         </>
                       ) : (
-                        <td colSpan={7} className="px-3 py-1.5 text-[12.5px] text-fg-muted">{punto.motivo}</td>
+                        <td colSpan={columnas - 2} className="whitespace-normal px-2.5 py-1.5 text-[12.5px] text-fg-muted">{punto.motivo}</td>
                       )}
                     </tr>
                     {expandido && (
                       <tr className="border-t border-line">
-                        <td colSpan={9} className="p-0">
+                        <td colSpan={columnas} className="whitespace-normal p-0">
                           <Presupuesto punto={punto} unidad={unidad} renderComposicion={data.piezasDisponibles?.length ? renderComposicion : null} />
                         </td>
                       </tr>
