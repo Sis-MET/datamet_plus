@@ -28,7 +28,7 @@ export function Topbar({ view, section, isSidebarOpen, isDesktop, onToggleSideba
   }, []);
 
   const toggleLabel = isDesktop
-    ? `${isSidebarOpen ? 'Ocultar' : 'Mostrar'} barra lateral (${SIDEBAR_SHORTCUT_LABEL})`
+    ? `${isSidebarOpen ? 'Contraer' : 'Expandir'} barra lateral (${SIDEBAR_SHORTCUT_LABEL})`
     : `Abrir menú (${SIDEBAR_SHORTCUT_LABEL})`;
   const ToggleIcon = !isDesktop ? Menu : isSidebarOpen ? PanelLeftClose : PanelLeftOpen;
 
@@ -52,7 +52,8 @@ export function Topbar({ view, section, isSidebarOpen, isDesktop, onToggleSideba
         <ToggleIcon className="h-[18px] w-[18px]" strokeWidth={1.9} aria-hidden="true" />
       </button>
 
-      {(!isDesktop || !isSidebarOpen) && (
+      {/* En escritorio la barra lateral contraída ya muestra el isotipo. */}
+      {!isDesktop && (
         <img
           src={logoMetrica}
           alt="Métrica Ltda."

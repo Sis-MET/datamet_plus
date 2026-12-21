@@ -56,6 +56,8 @@
 
   /* Ancho para que los nombres de las secciones se lean enteros, sin cortarse. */
   --sidebar-width: 288px;
+  /* Barra contraída: solo los íconos de los apartados. */
+  --sidebar-rail-width: 72px;
   --topbar-height: 56px;
 
   /* Movimiento: la misma curva del sitio de Métrica. Entra con calma y sale
@@ -173,6 +175,42 @@
   --glass-highlight: inherit;
   --grid-color: inherit;
   --grid-glow: inherit;
+}
+
+/* Cambio entre la barra completa y la contraída: solo opacidad. Un
+   `transform` (aunque termine en 0) haría que las fichas `fixed` de la barra
+   contraída se recorten dentro de ella. Sin relleno al terminar (`backwards`):
+   una opacidad animada que sigue aplicada corta el desenfoque de la ficha,
+   que dejaría de ver el contenido de atrás. */
+.sidebar-fade {
+  animation: sidebar-fade 220ms ease-out backwards;
+}
+
+/* Ficha de un apartado en la barra contraída: vidrio esmerilado sobre el
+   contenido, con el color de la barra (azul en claro, carbón en oscuro). */
+.rail-ficha {
+  /* Sobre el lienzo claro el azul necesita más cuerpo para que el texto
+     blanco siga leyéndose; sobre el oscuro basta menos. */
+  background-color: rgb(var(--c-surface) / 0.86);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--shadow-pop);
+  -webkit-backdrop-filter: blur(22px) saturate(1.7);
+  backdrop-filter: blur(22px) saturate(1.7);
+}
+
+.dark .rail-ficha {
+  background-color: rgb(var(--c-surface) / 0.66);
+}
+
+/* Al pasar de un ícono a otro la ficha ya estaba abierta: solo aparece, sin
+   volver a desplegarse, para que el cambio se lea como uno solo. */
+.rail-ficha-cambio {
+  animation: sidebar-fade 110ms ease-out backwards;
+}
+
+@keyframes sidebar-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .dark .theme-navy {

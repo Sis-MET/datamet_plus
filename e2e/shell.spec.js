@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   await page.route(url => url.pathname.startsWith('/api/'), route => route.fulfill({ status: 503, json: { success: false, message: 'Sin simular en la prueba' } }));
 });
 
-test('Ctrl+B oculta y muestra la barra lateral y recuerda la preferencia', async ({ page }) => {
+test('Ctrl+B contrae y expande la barra lateral y recuerda la preferencia', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
 
@@ -31,16 +31,75 @@ test('Ctrl+B oculta y muestra la barra lateral y recuerda la preferencia', async
   const nav = page.getByRole('navigation', { name: 'Módulos' });
   await expect(nav.getByRole('button', { name: 'Recepción (RIM)', exact: true })).toBeVisible();
 
+  // Contraída queda la columna de íconos: los apartados siguen a mano.
+  const contraida = (ancho) => ancho > 40 && ancho < 100;
   await page.keyboard.press('Control+b');
-  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(2);
-  await expect(page.getByRole('button', { name: /Mostrar barra lateral/ })).toBeVisible();
+  await expect.poll(async () => contraida((await sidebar.boundingBox())?.width ?? 0)).toBe(true);
+  await expect(page.getByRole('button', { name: /Expandir barra lateral/ })).toBeVisible();
+  await expect(nav.getByRole('button', { name: 'Cronograma Métrica' })).toBeVisible();
+
+  // Al pasar el mouse por un apartado se ven sus secciones.
+  await nav.getByRole('button', { name: 'Recepción (RIM)', exact: true }).hover();
+  await expect(nav.getByRole('link', { name: 'Numeración y talonarios' })).toBeVisible();
 
   await page.reload();
-  await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeLessThan(2);
+  await expect.poll(async () => contraida((await sidebar.boundingBox())?.width ?? 0)).toBe(true);
 
   await page.keyboard.press('Control+b');
   await expect.poll(async () => (await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(200);
   await expect(nav.getByRole('button', { name: 'Cronograma Métrica' })).toBeVisible();
+});
+
+test('la barra contraída muestra una sola ficha y la sostiene camino a sus secciones', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/');
+  const nav = page.getByRole('navigation', { name: 'Módulos' });
+  await expect(nav.getByRole('button', { name: 'Recepción (RIM)', exact: true })).toBeVisible();
+  await page.keyboard.press('Control+b');
+  await expect(page.getByRole('button', { name: /Expandir barra lateral/ })).toBeVisible();
+
+  const fichas = page.locator('.rail-ficha');
+  const centro = async (locator) => {
+    const caja = await locator.boundingBox();
+    return { x: caja.x + caja.width / 2, y: caja.y + caja.height / 2 };
+  };
+  const iconos = nav.getByRole('button');
+  const rim = await centro(iconos.first());
+  const ultimo = await centro(iconos.last());
+
+  // Cuántas fichas llegan a verse a la vez mientras el mouse recorre la barra.
+  await page.evaluate(() => {
+    window.fichasJuntas = 0;
+    new MutationObserver(() => {
+      window.fichasJuntas = Math.max(window.fichasJuntas, document.querySelectorAll('.rail-ficha').length);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+
+  // De arriba abajo, rápido: la ficha cambia de ícono en ícono sin apilarse.
+  await page.mouse.move(rim.x, rim.y);
+  await expect(fichas).toHaveCount(1);
+  await page.mouse.move(ultimo.x, ultimo.y, { steps: 12 });
+  await expect(fichas).toHaveCount(1);
+  expect(await page.evaluate(() => window.fichasJuntas)).toBe(1);
+
+  // En diagonal hacia la última sección de RIM, rozando el ícono de abajo:
+  // la ficha de RIM se queda y la sección se alcanza.
+  await page.mouse.move(700, 400);
+  await expect(fichas).toHaveCount(0);
+  await page.mouse.move(rim.x, rim.y);
+  const nuevo = nav.getByRole('link', { name: 'Nuevo RIM' });
+  await expect(nuevo).toBeVisible();
+  const destino = await nuevo.boundingBox();
+  await page.mouse.move(destino.x + 12, destino.y + destino.height / 2, { steps: 16 });
+  await expect(fichas).toHaveCount(1);
+  await expect(nuevo).toBeVisible();
+
+  // Si el mouse se detiene sobre el ícono vecino, la ficha pasa a ser la suya.
+  const cronograma = await centro(nav.getByRole('button', { name: 'Cronograma Métrica' }));
+  await page.mouse.move(rim.x, rim.y);
+  await page.mouse.move(cronograma.x + 8, cronograma.y, { steps: 4 });
+  await expect(fichas).toHaveText('Cronograma Métrica');
+  expect(await page.evaluate(() => window.fichasJuntas)).toBe(1);
 });
 
 test('cada apartado tiene su dirección y el botón Atrás vuelve al anterior', async ({ page }) => {
