@@ -60,9 +60,19 @@ export function DiagramaPlataforma({ plataforma }) {
           <text x={indicador[0] * lado} y={indicador[1] * lado} dy="0.35em" textAnchor="middle" fontSize="7" fontWeight="700" fill="#fff">IND</text>
         </g>
       )}
-      <text x={126} y={46} fontSize="11.5" fontWeight="700" fill="#000">{NOMBRE_FORMA[plataforma.forma]}</text>
-      <text x={126} y={63} fontSize="10.5" fill="#333">{plataforma.puntos} posiciones</text>
-      {plataforma.indicador && <text x={126} y={79} fontSize="10.5" fill="#333">Indicador {NOMBRE_LADO[plataforma.indicador]}</text>}
+      {/* En dos líneas: «Plataforma rectangular» o «Indicador a la izquierda»
+          en una sola no caben en los 106 de ancho que quedan y se cortaban. */}
+      <text x={126} y={plataforma.indicador ? 32 : 42} fontSize="11.5" fontWeight="700" fill="#000">
+        <tspan x={126}>Plataforma</tspan>
+        <tspan x={126} dy="14">{NOMBRE_FORMA[plataforma.forma].replace(/^Plataforma /, '')}</tspan>
+      </text>
+      <text x={126} y={plataforma.indicador ? 64 : 74} fontSize="10.5" fill="#333">{plataforma.puntos} posiciones</text>
+      {plataforma.indicador && (
+        <text x={126} y={80} fontSize="10.5" fill="#333">
+          <tspan x={126}>Indicador</tspan>
+          <tspan x={126} dy="13">{NOMBRE_LADO[plataforma.indicador]}</tspan>
+        </text>
+      )}
     </svg>
   );
 }
