@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Equipos DataMET</title>
+  <link rel="stylesheet" href="estilos.css">
+  <script src="https://api.bitrix24.com/api/v1/"></script>
+  <script src="nucleo.js"></script>
+</head>
+<body>
+  <main id="pestana" hidden>
+    <div class="cabecera">
+      <h1>Equipos DataMET</h1>
+      <span class="dato" id="empresa"></span>
+      <span class="dato">Código cliente: <span class="codigo" id="codigo"></span></span>
+    </div>
+
+    <div id="aviso" class="aviso" hidden>
+      <strong id="aviso-titulo"></strong>
+      <p id="aviso-texto"></p>
+      <div class="acciones"><button type="button" id="reintentar" class="secundario" hidden>Volver a revisar</button></div>
+    </div>
+
+    <p class="nota" id="explicacion" hidden>Opcional. Los equipos que agregue salen en el anexo del documento de la cotización, con su código Métrica, y DataMET+ los usa para preparar la orden de trabajo. El precio se carga por clase y cantidad en «Productos».</p>
+
+    <div class="columnas" id="contenido" hidden>
+      <section class="panel" aria-label="Equipos de la planta">
+        <label class="buscar" for="buscar">Buscar por instrumento, marca, modelo, serie o código
+          <input id="buscar" type="search" autocomplete="off" placeholder="Ej.: balanza">
+        </label>
+        <p class="nota" id="conteo"></p>
+        <ul class="lista" id="lista"></ul>
+        <div class="acciones">
+          <button type="button" id="agregar" disabled>Agregar al anexo</button>
+          <button type="button" id="todos" class="secundario">Marcar los que se ven</button>
+        </div>
+        <p class="nota">Se guarda en la cotización al pulsar «Agregar». Si estaba editando la ficha, guarde sus cambios antes.</p>
+        <p class="estado" id="estado" role="status" aria-live="polite"></p>
+      </section>
+      <section class="panel cotizacion" aria-label="Equipos del anexo">
+        <h2>En el anexo</h2>
+        <p class="nota">Campo «Datos del instrumento»</p>
+        <ul class="en-cotizacion" id="en-cotizacion"></ul>
+      </section>
+    </div>
+  </main>
+
+  <main id="config" class="config" hidden>
+    <h1>Equipos DataMET</h1>
+    <p>Agrega a las cotizaciones la pestaña «Equipos DataMET», con los equipos activos de la planta del cliente que envía DataMET+. Los equipos elegidos van al anexo del documento.</p>
+    <label class="buscar" for="campo-lista">Campo de la compañía con la lista de equipos
+      <input id="campo-lista" type="text" autocomplete="off" placeholder="UF_CRM_…">
+    </label>
+    <fieldset>
+      <legend>¿Quién ve la pestaña?</legend>
+      <label class="opcion"><input type="radio" name="alcance" id="alcance-yo" value="yo" checked> <span>Solo yo, para probarla</span></label>
+      <label class="opcion"><input type="radio" name="alcance" id="alcance-todos" value="todos"> <span>Todos los usuarios</span></label>
+    </fieldset>
+    <label class="buscar" for="direccion">Dirección de la pestaña (normalmente no se cambia)
+      <input id="direccion" type="text" autocomplete="off">
+    </label>
+    <div class="acciones">
+      <button type="button" id="guardar">Guardar e instalar la pestaña</button>
+      <button type="button" id="retirar" class="secundario">Quitar la pestaña</button>
+    </div>
+    <p class="estado" id="config-estado" role="status" aria-live="polite"></p>
+  </main>
+
+  <script src="configurar.js"></script>
+  <script src="pestana.js"></script>
+</body>
+</html>

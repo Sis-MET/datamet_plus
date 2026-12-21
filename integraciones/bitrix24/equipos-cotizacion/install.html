@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Instalar Equipos DataMET</title>
+  <link rel="stylesheet" href="estilos.css">
+  <script src="https://api.bitrix24.com/api/v1/"></script>
+  <script src="nucleo.js"></script>
+</head>
+<body>
+  <main id="config" class="config" hidden>
+    <h1>Instalar Equipos DataMET</h1>
+    <p>Agrega a las cotizaciones la pestaña «Equipos DataMET», con los equipos activos de la planta del cliente que envía DataMET+.</p>
+    <label class="buscar" for="campo-lista">Campo de la compañía con la lista de equipos
+      <input id="campo-lista" type="text" autocomplete="off" placeholder="UF_CRM_…">
+    </label>
+    <fieldset>
+      <legend>¿Quién ve la pestaña?</legend>
+      <label class="opcion"><input type="radio" name="alcance" id="alcance-yo" value="yo" checked> <span>Solo yo, para probarla</span></label>
+      <label class="opcion"><input type="radio" name="alcance" id="alcance-todos" value="todos"> <span>Todos los usuarios</span></label>
+    </fieldset>
+    <label class="buscar" for="direccion">Dirección de la pestaña (normalmente no se cambia)
+      <input id="direccion" type="text" autocomplete="off">
+    </label>
+    <div class="acciones">
+      <button type="button" id="guardar">Guardar e instalar la pestaña</button>
+      <button type="button" id="retirar" class="secundario">Quitar la pestaña</button>
+    </div>
+    <p class="estado" id="config-estado" role="status" aria-live="polite"></p>
+  </main>
+
+  <script src="configurar.js"></script>
+  <script src="instalar.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Archivos para instalar en otros sistemas (Bitrix24). No es parte del frontend: los .js se cargan tal cual en el navegador y se prueban desde backend/tests.",
+  "type": "commonjs"
+}
