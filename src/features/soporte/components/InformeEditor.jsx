@@ -1,12 +1,13 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle, AlertTriangle, ArrowLeft, BadgeCheck, Camera, ChevronRight, Download, Eye, FilePenLine, FileText, History, Info, Loader2,
-  FolderOpen, PanelRightClose, PanelRightOpen, PencilLine, Printer, Undo2,
+  FolderOpen, PencilLine, Printer, Undo2,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '../../../shared/utils/cn';
-import { safeStorage } from '../../../shared/utils/storage';
 import { Button } from '../../../shared/components/ui/Button';
+import { BotonPreviaLateral, ColumnaPreviaLateral, Congelable } from '../../../shared/components/layout/PreviaLateral';
+import { clasesRejillaPrevia, usePreviaLateral } from '../../../shared/hooks/usePreviaLateral';
 import {
   CancelButton, Modal, PrimaryButton, Segmented, ToneBadge,
 } from '../../calibration/components/primitives';
@@ -215,33 +216,8 @@ function SalirModal({ cantidad, onClose, onSalir }) {
   );
 }
 
+// Preferencia de la vista previa al lado del formulario (ver usePreviaLateral).
 const PREVIA_LATERAL = 'datamet_soporte_previa_lateral';
-// Lo que tarda la vista previa lateral en abrirse o cerrarse (igual que duration-[420ms]).
-const DURACION_PREVIA = 420;
-// Ancho de la columna abierta: 0,92 de 1,92 partes, sin los 20 px entre columnas.
-const anchoLateral = (rejilla) => (rejilla ? ((rejilla.clientWidth - 20) * 0.92) / 1.92 : null);
-
-// La vista previa va al costado desde el ancho xl de Tailwind; más angosto
-// queda oculta y no tiene que redibujarse con cada tecla.
-const PANTALLA_ANCHA = '(min-width: 1280px)';
-const suscribirAncho = (avisar) => {
-  const consulta = window.matchMedia?.(PANTALLA_ANCHA);
-  consulta?.addEventListener('change', avisar);
-  return () => consulta?.removeEventListener('change', avisar);
-};
-const esPantallaAncha = () => Boolean(window.matchMedia?.(PANTALLA_ANCHA).matches);
-
-/**
- * Vista previa de la columna lateral. Dibujar el informe entero es lo más
- * pesado de la página: oculta o en movimiento (`congelada`) no se vuelve a
- * dibujar, y se pone al día al terminar de abrirse.
- */
-const PreviaLateral = memo(
-  function PreviaLateral({ documento }) {
-    return <VistaPrevia {...documento} />;
-  },
-  (_, siguiente) => siguiente.congelada,
-);
 
 /**
  * Informe de un servicio: formulario por secciones (como el Excel), vista
@@ -258,60 +234,10 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
   const [actualizado, setActualizado] = useState(null);
   const [pendientes, setPendientes] = useState({});
   const [tab, setTab] = useState('datos');
-  // Vista previa al lado del formulario (pantallas anchas). Quien la cierra
-  // gana todo el ancho para los datos; la preferencia se recuerda. La columna
-  // se abre y se cierra deslizándose. Cerrada sigue montada (con ancho 0 y
-  // sin redibujarse) para que abrirla no espere a dibujar el informe;
-  // `anchoPrevia` fija el ancho del informe mientras está cerrada o en
-  // movimiento, así no se vuelve a escalar en cada cuadro.
-  const [conPrevia, setConPrevia] = useState(() => safeStorage.getItem(PREVIA_LATERAL) !== 'oculta');
-  const [previaMontada, setPreviaMontada] = useState(conPrevia);
-  const [anchoPrevia, setAnchoPrevia] = useState(null);
-  const pantallaAncha = useSyncExternalStore(suscribirAncho, esPantallaAncha, () => false);
-  const rejillaRef = useRef(null);
-  const objetivoPrevia = useRef(conPrevia);
-  const timerPrevia = useRef(null);
-  useEffect(() => () => clearTimeout(timerPrevia.current), []);
-  // Cerrada desde el inicio: se prepara cuando el informe ya está en
-  // pantalla (para medir su columna) y la página está libre.
-  const informeCargado = Boolean(cargado);
-  useEffect(() => {
-    if (previaMontada || !informeCargado) return undefined;
-    const preparar = () => {
-      if (!rejillaRef.current) return;
-      setAnchoPrevia(anchoLateral(rejillaRef.current));
-      setPreviaMontada(true);
-    };
-    if (window.requestIdleCallback) {
-      const id = window.requestIdleCallback(preparar, { timeout: 2500 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = window.setTimeout(preparar, 1200);
-    return () => window.clearTimeout(id);
-  }, [previaMontada, informeCargado]);
-  const alternarPrevia = () => {
-    const abrir = !objetivoPrevia.current;
-    objetivoPrevia.current = abrir;
-    safeStorage.setItem(PREVIA_LATERAL, abrir ? 'visible' : 'oculta');
-    clearTimeout(timerPrevia.current);
-    setAnchoPrevia(anchoLateral(rejillaRef.current));
-    if (abrir && previaMontada) {
-      setConPrevia(true);
-    } else if (abrir) {
-      // Si aún no estaba preparada, entra con ancho 0 y en el cuadro
-      // siguiente se abre: así también se anima.
-      setPreviaMontada(true);
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (objetivoPrevia.current) setConPrevia(true);
-      }));
-    }
-    if (abrir) {
-      // Abierta, el informe vuelve a seguir el ancho de su columna.
-      timerPrevia.current = setTimeout(() => setAnchoPrevia(null), DURACION_PREVIA + 80);
-    } else {
-      setConPrevia(false);
-    }
-  };
+  // Vista previa al lado del formulario (pantallas anchas), que se puede ocultar.
+  const {
+    abierta: conPrevia, montada: previaMontada, anchoFijo, congelada, rejillaRef, alternar: alternarPrevia,
+  } = usePreviaLateral(PREVIA_LATERAL, Boolean(cargado));
   const [guardando, setGuardando] = useState(false);
   const [emitiendo, setEmitiendo] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
@@ -772,32 +698,11 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
           className={cn('cal-tabs', conPrevia && 'xl:[&>button:nth-child(3)]:hidden')}
         />
         {tab !== 'vista' && (
-          <button
-            type="button"
-            onClick={alternarPrevia}
-            aria-expanded={conPrevia}
-            aria-controls={conPrevia ? 'informe-previa-lateral' : undefined}
-            title={conPrevia ? 'Ocultar la vista previa para ganar espacio en el formulario' : 'Ver el informe al lado del formulario'}
-            className="hidden h-9 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-[13px] font-semibold text-fg shadow-xs transition-colors hover:bg-surface-2 xl:inline-flex"
-          >
-            {conPrevia
-              ? <PanelRightClose className="h-4 w-4 text-fg-muted" aria-hidden="true" />
-              : <PanelRightOpen className="h-4 w-4 text-fg-muted" aria-hidden="true" />}
-            {conPrevia ? 'Ocultar vista previa' : 'Mostrar vista previa'}
-          </button>
+          <BotonPreviaLateral abierta={conPrevia} onAlternar={alternarPrevia} controla="informe-previa-lateral" documento="el informe" />
         )}
       </div>
 
-      <div
-        ref={rejillaRef}
-        className={cn(
-          'grid gap-5',
-          tab !== 'vista' && previaMontada && 'transition-[grid-template-columns,column-gap] duration-[420ms] ease-expo motion-reduce:transition-none',
-          tab !== 'vista' && previaMontada && (conPrevia
-            ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)]'
-            : 'xl:grid-cols-[minmax(0,1fr)_minmax(0,0fr)] xl:gap-x-0'),
-        )}
-      >
+      <div ref={rejillaRef} className={clasesRejillaPrevia({ activa: tab !== 'vista', montada: previaMontada, abierta: conPrevia })}>
         <div className="flex min-w-0 flex-col gap-4">
           {tab === 'datos' && (
             <>
@@ -826,26 +731,17 @@ export function InformeEditor({ tipo, codigo, onVolver }) {
         </div>
 
         {tab !== 'vista' && previaMontada && (
-          <aside
+          <ColumnaPreviaLateral
             id="informe-previa-lateral"
-            inert={!conPrevia}
-            className={cn(
-              // overflow-x-clip (no hidden): recorta sin crear un contenedor
-              // con scroll, así lo de adentro sigue pegado al bajar.
-              'hidden min-w-0 overflow-x-clip transition-opacity duration-[420ms] ease-expo motion-reduce:transition-none xl:block',
-              conPrevia ? 'opacity-100' : 'opacity-0',
-            )}
-            aria-label="Vista previa del informe"
+            etiqueta="Vista previa del informe"
+            abierta={conPrevia}
+            anchoFijo={anchoFijo}
+            className="flex flex-col gap-3"
           >
-            <div
-              className="sticky top-[calc(var(--topbar-height)+16px)] flex max-h-[calc(100dvh-var(--topbar-height)-32px)] flex-col gap-3"
-              style={anchoPrevia ? { width: anchoPrevia } : undefined}
-            >
-              <div className="min-h-0 overflow-y-auto overscroll-contain rounded-2xl">
-                <PreviaLateral documento={documento} congelada={!conPrevia || anchoPrevia !== null || !pantallaAncha} />
-              </div>
+            <div className="min-h-0 overflow-y-auto overscroll-contain rounded-2xl">
+              <Congelable congelado={congelada}><VistaPrevia {...documento} /></Congelable>
             </div>
-          </aside>
+          </ColumnaPreviaLateral>
         )}
       </div>
 

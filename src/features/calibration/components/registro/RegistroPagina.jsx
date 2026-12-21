@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 import { cn } from '../../../../shared/utils/cn';
 import { safeStorage } from '../../../../shared/utils/storage';
 import { Button } from '../../../../shared/components/ui/Button';
+import { BotonPreviaLateral, ColumnaPreviaLateral, Congelable } from '../../../../shared/components/layout/PreviaLateral';
+import { clasesRejillaPrevia, usePreviaLateral } from '../../../../shared/hooks/usePreviaLateral';
 import { useResource } from '../../../system/hooks/useResource';
 import { calibrationApi } from '../../api/calibration';
 import { formatDate } from '../../domain/format';
@@ -25,6 +27,9 @@ import { useRegistroEditor } from './useRegistroEditor';
 import './registro.css';
 
 const MODELO_GUARDADO = 'datamet_cal_modelo_certificado';
+// Preferencia de la vista previa al lado de los datos (ver usePreviaLateral).
+const PREVIA_LATERAL = 'datamet_calibracion_previa_lateral';
+
 const leerModelo = () => (safeStorage.getItem(MODELO_GUARDADO) === 'sugerido' ? 'sugerido' : 'actual');
 
 /** Estado del registro y lo que toca hacer ahora, como la validación de Soporte. */
@@ -138,6 +143,10 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
   const [guardando, setGuardando] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
   const [puntos, setPuntos] = useState(false);
+  // El certificado al lado de los datos (pantallas anchas), que se puede ocultar.
+  const {
+    abierta: conPrevia, montada: previaMontada, anchoFijo, congelada, rejillaRef, alternar: alternarPrevia,
+  } = usePreviaLateral(PREVIA_LATERAL, Boolean(data));
 
   const setModelo = (valor) => {
     safeStorage.setItem(MODELO_GUARDADO, valor);
@@ -296,9 +305,21 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
         </p>
       )}
 
-      <Segmented label="Partes del registro" value={tab} onChange={setTab} options={TABS} className="cal-tabs self-start xl:[&>button:nth-child(4)]:hidden" />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {/* Con el certificado al lado, su pestaña sobra en pantallas anchas. */}
+        <Segmented
+          label="Partes del registro"
+          value={tab}
+          onChange={setTab}
+          options={TABS}
+          className={cn('cal-tabs', conPrevia && 'xl:[&>button:nth-child(4)]:hidden')}
+        />
+        {tab !== 'vista' && (
+          <BotonPreviaLateral abierta={conPrevia} onAlternar={alternarPrevia} controla="registro-previa-lateral" documento="el certificado" />
+        )}
+      </div>
 
-      <div className={cn('grid gap-5', tab !== 'vista' && 'xl:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)]')}>
+      <div ref={rejillaRef} className={clasesRejillaPrevia({ activa: tab !== 'vista', montada: previaMontada, abierta: conPrevia })}>
         <div className="flex min-w-0 flex-col gap-4">
           {tab === 'datos' && (
             <>
@@ -322,12 +343,16 @@ export function RegistroPagina({ codigo, canEdit, onVolver }) {
           {tab === 'vista' && previa(true)}
           {tab === 'historial' && <HistorialRegistro data={data} onVerEmision={(emision) => { setEmisionVista(emision); setTab('vista'); }} />}
         </div>
-        {tab !== 'vista' && (
-          <aside className="hidden min-w-0 xl:block" aria-label="Vista previa del certificado">
-            <div className="sticky top-[calc(var(--topbar-height)+16px)] max-h-[calc(100dvh-var(--topbar-height)-32px)] overflow-y-auto overscroll-contain rounded-2xl">
-              {previa(false)}
-            </div>
-          </aside>
+        {tab !== 'vista' && previaMontada && (
+          <ColumnaPreviaLateral
+            id="registro-previa-lateral"
+            etiqueta="Vista previa del certificado"
+            abierta={conPrevia}
+            anchoFijo={anchoFijo}
+            className="overflow-y-auto overscroll-contain rounded-2xl"
+          >
+            <Congelable congelado={congelada}>{previa(false)}</Congelable>
+          </ColumnaPreviaLateral>
         )}
       </div>
 
