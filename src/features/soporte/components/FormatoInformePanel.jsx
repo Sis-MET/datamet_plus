@@ -127,8 +127,10 @@ export function FormatoInformePanel() {
         </p>
       )}
 
+      {/* min-w-0: un fieldset se ensancha hasta su contenido; sin esto la tabla de
+          módulos desbordaría la página en el teléfono en vez de desplazarse. */}
       {editado && !loading && !error && (
-        <fieldset disabled={bloqueado} className="mt-5 flex flex-col gap-6">
+        <fieldset disabled={bloqueado} className="mt-5 flex min-w-0 flex-col gap-6">
           <div className="flex flex-col gap-3">
             <h3 className="text-sm font-semibold text-fg">Tolerancia de referencia</h3>
             <p className="max-w-prose text-[13px] leading-relaxed text-fg-muted">

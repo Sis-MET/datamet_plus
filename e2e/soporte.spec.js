@@ -55,6 +55,15 @@ async function preparar(page, { proximos = false, jefe = false, configuracion = 
         { id: 3, nombre: 'Luis QA', cargo: 'Técnico', esJefe: false, autorizado: estado.aprobadores.includes(3) },
       ] });
     }
+    if (path.endsWith('/configuracion/formato')) {
+      // Como hoy en producción, sin la migración 043: los valores por defecto y sin poder guardar.
+      const ajustes = {
+        tolerancias: { evaluar: true, factorServicio: 2, antes: 'SERVICIO', despues: 'SERVICIO', despuesConAjuste: 'INICIAL', tiposConAjuste: ['MPA', 'IBM'] },
+        listas: { estados: ['Operativo'], componentes: ['Celda de carga'], fallas: ['Deriva'], causas: ['Desgaste'], ajustes: ['Cero'] },
+        modulos: { falla: ['MPR'], ajustes: ['MPR'], repuestos: ['MPR'], precintos: ['MPR'], recomendaciones: ['MPR'] },
+      };
+      return json({ version: null, contenido: ajustes, porDefecto: ajustes, personalizado: false, actualizadoPor: null, actualizadoEn: null, migracion: false, puedeEditar: false });
+    }
     if (path.endsWith('/soporte/documentos/carpetas')) {
       if (estado.errorCarpetas) return route.fulfill({ status: 503, json: { message: 'La carpeta del archivo de Soporte no está disponible en el servidor.' } });
       const carpeta = url.searchParams.get('carpeta') || '';
