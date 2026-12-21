@@ -165,13 +165,29 @@ export function SeccionChecklist({ seccion, editor }) {
 
 // ─── Pruebas metrológicas ──────────────────────────────────────────────────
 
-function TablaPuntos({ titulo, columnas, filas, puedeAgregar, onAgregar, children }) {
+/**
+ * Tabla de puntos de una prueba. Cada columna es `{ texto, ancho, alinear }`:
+ * con ancho fijo (el n.º de posición, el error) y las de los campos
+ * repartiéndose el resto, la tabla nunca es más ancha que su tarjeta. La
+ * unidad va junto al título para que los encabezados no se partan.
+ */
+function TablaPuntos({ titulo, unidad, columnas, filas, puedeAgregar, onAgregar, children }) {
   return (
     <div className="min-w-0 rounded-2xl border border-line bg-surface p-3">
-      <p className="mb-2 px-1 text-[13px] font-semibold text-fg">{titulo}</p>
-      <table className="st-tabla-edicion">
+      <p className="mb-1.5 flex items-baseline justify-between gap-2 px-1">
+        <span className="text-[13px] font-semibold text-fg">{titulo}</span>
+        {unidad && <span className="text-[12px] text-fg-subtle">en {unidad}</span>}
+      </p>
+      <table className="st-tabla-edicion st-tabla-puntos">
+        <colgroup>
+          {columnas.map(columna => <col key={columna.texto} style={columna.ancho ? { width: columna.ancho } : undefined} />)}
+        </colgroup>
         <thead>
-          <tr>{columnas.map(columna => <th key={columna} scope="col">{columna}</th>)}</tr>
+          <tr>
+            {columnas.map(columna => (
+              <th key={columna.texto} scope="col" className={columna.alinear ? `st-th-${columna.alinear}` : undefined}>{columna.texto}</th>
+            ))}
+          </tr>
         </thead>
         <tbody>{children}</tbody>
       </table>
@@ -279,8 +295,10 @@ export function SeccionPruebas({ seccion, editor }) {
     : `${formatoNumero(resultado.divisiones, division === 'e' ? decimales : 0)} ${resultado.simbolo}`);
   const agregar = (clave) => setExtra(actual => ({ ...actual, [clave]: actual[clave] + 1 }));
 
+  // Las tablas se acomodan al ancho de la sección (con o sin la vista previa
+  // al lado), no al de la pantalla: ver .st-pruebas en soporte.css.
   return (
-    <div className="flex flex-col gap-4">
+    <div className="st-pruebas flex flex-col gap-4">
       <Plataforma esquema={esquema} editor={editor} lecturas={lecturasExc} formato={u} />
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -288,38 +306,41 @@ export function SeccionPruebas({ seccion, editor }) {
         <CampoInforme definicion={{ campo: esquema.rep.carga, label: 'Carga de repetibilidad', tipo: 'numero' }} editor={editor} />
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-[minmax(0,0.8fr)_minmax(0,0.8fr)_minmax(0,1.4fr)]">
+      <div className="st-pruebas-tablas">
         <TablaPuntos
           titulo="Excentricidad"
-          columnas={['Posición', `Indicación${unidad ? ` (${unidad})` : ''}`]}
+          unidad={unidad}
+          columnas={[{ texto: 'Posición', ancho: '4.5rem', alinear: 'centro' }, { texto: 'Indicación' }]}
           filas={nExc}
           puedeAgregar={nExc < maximoFilas(esquema.exc, presentes)}
           onAgregar={() => agregar('exc')}
         >
           {Array.from({ length: nExc }, (_, index) => (
             <tr key={index}>
-              <td className="w-14 text-center text-[13px] text-fg-muted">{valores[esquema.exc.posicion(index + 1)] ?? index + 1}</td>
+              <td className="text-center text-[13px] tabular-nums text-fg-muted">{valores[esquema.exc.posicion(index + 1)] ?? index + 1}</td>
               <td><CeldaNumero campo={esquema.exc.indicacion(index + 1)} editor={editor} label={`Excentricidad, posición ${index + 1}`} /></td>
             </tr>
           ))}
         </TablaPuntos>
         <TablaPuntos
           titulo="Repetibilidad"
-          columnas={['Lectura', `Indicación${unidad ? ` (${unidad})` : ''}`]}
+          unidad={unidad}
+          columnas={[{ texto: 'Lectura', ancho: '4.5rem', alinear: 'centro' }, { texto: 'Indicación' }]}
           filas={nRep}
           puedeAgregar={nRep < maximoFilas(esquema.rep, presentes)}
           onAgregar={() => agregar('rep')}
         >
           {Array.from({ length: nRep }, (_, index) => (
             <tr key={index}>
-              <td className="w-14 text-center text-[13px] text-fg-muted">{index + 1}</td>
+              <td className="text-center text-[13px] tabular-nums text-fg-muted">{index + 1}</td>
               <td><CeldaNumero campo={esquema.rep.indicacion(index + 1)} editor={editor} label={`Repetibilidad, lectura ${index + 1}`} /></td>
             </tr>
           ))}
         </TablaPuntos>
         <TablaPuntos
           titulo="Linealidad"
-          columnas={['Carga', 'Indicación', 'Error']}
+          unidad={unidad}
+          columnas={[{ texto: 'Carga' }, { texto: 'Indicación' }, { texto: 'Error', ancho: '5.5rem', alinear: 'derecha' }]}
           filas={nLin}
           puedeAgregar={nLin < maximoFilas(esquema.lin, presentes)}
           onAgregar={() => agregar('lin')}
@@ -334,7 +355,7 @@ export function SeccionPruebas({ seccion, editor }) {
         </TablaPuntos>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-3" aria-live="polite">
+      <div className="st-pruebas-resultados" aria-live="polite">
         <Resultado etiqueta="Excentricidad · diferencia máxima" valor={u(resultados.excentricidad.diferencia)} divisiones={div(resultados.excentricidad)} />
         <Resultado etiqueta="Repetibilidad · diferencia máxima" valor={u(resultados.repetibilidad.diferencia)} divisiones={div(resultados.repetibilidad)} />
         <Resultado etiqueta="Linealidad · error máximo" valor={u(resultados.linealidad.maximo)} divisiones={div(resultados.linealidad)} />

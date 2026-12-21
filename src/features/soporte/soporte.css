@@ -374,6 +374,34 @@
 .st-input-celda.st-editado { border-color: rgb(var(--c-info) / 0.6); background: rgb(var(--c-info) / 0.05); }
 .st-input-celda.st-invalido { border-color: rgb(var(--c-danger) / 0.7); }
 
+/* Tablas de puntos (excentricidad, repetibilidad, linealidad): anchos fijos
+   para que un campo nunca empuje la tabla fuera de su tarjeta (un input pide
+   ~20 caracteres de ancho si se le deja). El encabezado arranca donde arranca
+   el texto del campo: 4 px de la celda + 1 de borde + 10 de relleno. */
+.st-tabla-puntos { table-layout: fixed; }
+.st-tabla-puntos th { padding: 4px 4px 6px 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-tabla-puntos th.st-th-centro { padding-left: 4px; text-align: center; }
+.st-tabla-puntos th.st-th-derecha { padding-right: 8px; text-align: right; }
+.st-tabla-puntos .st-input-celda { min-width: 0; }
+
+/* Las pruebas se acomodan al ancho de su sección, que cambia con la vista
+   previa abierta o cerrada: una columna si es angosta, excentricidad y
+   repetibilidad lado a lado con la linealidad debajo, o las tres en fila. */
+.st-pruebas { container-type: inline-size; }
+.st-pruebas-tablas { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.st-pruebas-resultados { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 400px) {
+  .st-pruebas-tablas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-pruebas-tablas > :last-child { grid-column: 1 / -1; }
+}
+@container (min-width: 600px) {
+  .st-pruebas-resultados { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (min-width: 820px) {
+  .st-pruebas-tablas { grid-template-columns: minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.4fr); }
+  .st-pruebas-tablas > :last-child { grid-column: auto; }
+}
+
 /* ═══ Próximos servicios: grupo de un cliente en la línea de tiempo ═══ */
 /* Misma grilla que .cal-tl-row: nombre del cliente a la izquierda y, a la
    derecha, sus próximos servicios del año en miniatura. */
