@@ -30,7 +30,7 @@ test('diagnóstico no revela secretos y distingue las variables heredadas', () =
   assert.ok(!JSON.stringify(result).includes('private-do-not-print'));
 });
 
-test('Supabase sin configurar bloquea IvMET sin impedir que Cronograma arranque', () => {
+test('Supabase sin configurar bloquea VeriMET sin impedir que Cronograma arranque', () => {
   const loader = require('../src/config/env-file'),
     originalLoader = loader.loadEnvFile;
   const originalEnv = { ...process.env },

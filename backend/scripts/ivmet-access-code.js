@@ -46,7 +46,7 @@ function readHidden(prompt) {
 async function main() {
   if (process.argv.length > 2)
     throw new Error('No pases el código como argumento.');
-  const code = await readHidden('Código de acceso IvMET (no se mostrará): ');
+  const code = await readHidden('Código de acceso VeriMET (no se mostrará): ');
   if (code.length < 8) throw new Error('Utiliza al menos 8 caracteres.');
   const confirmation = await readHidden('Confirma el código: ');
   if (code !== confirmation) throw new Error('Los códigos no coinciden.');

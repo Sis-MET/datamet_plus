@@ -20,7 +20,7 @@ const registration = {
   },
 };
 
-describe('balanzas registradas por el cliente en IvMET', () => {
+describe('balanzas registradas por el cliente en VeriMET', () => {
   it('muestra lo informado por el cliente, sin columna de catálogo', () => {
     const html = renderToStaticMarkup(<RegisteredEquipment snapshot={registration} />);
     expect(html).toContain('No existe en DataMET');

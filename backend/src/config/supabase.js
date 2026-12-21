@@ -5,7 +5,7 @@ let adminClient;
 
 const getSupabaseAdminClient = () => {
   if (!env.ivmet.enabled || !env.ivmet.configurationReady) {
-    const error = new Error('El modulo Gestion IvMET no esta habilitado');
+    const error = new Error('El modulo Gestion VeriMET no esta habilitado');
     error.statusCode = 503;
     throw error;
   }

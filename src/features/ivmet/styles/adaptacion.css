@@ -65,11 +65,9 @@
   .iv-brand {
     padding: 0 4px;
   }
-  .iv-brand > span {
-    width: 32px;
-    height: 32px;
-    font-size: 14px;
-    border-radius: 10px;
+  .iv-brand > .iv-mark {
+    width: 30px;
+    height: 30px;
   }
   .iv-brand strong {
     font-size: 14px;

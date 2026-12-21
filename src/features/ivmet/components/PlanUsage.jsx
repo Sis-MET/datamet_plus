@@ -40,7 +40,7 @@ export function PlanUsage({ workspace, open }) {
             <span className="iv-eyebrow">Plan vigente</span>
             <h3>{plan.name}</h3>
             <p>
-              {plan.catalog?.summary || 'Plan comercial IvMET'} · Período hasta{' '}
+              {plan.catalog?.summary || 'Plan comercial VeriMET'} · Período hasta{' '}
               {dateText(plan.periodEndsAt || (subscription?.fin_periodo ?? null))}
             </p>
           </div>

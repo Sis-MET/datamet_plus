@@ -3,7 +3,7 @@ const { usuarioVigente: usuarioVigenteBase } = require('../services/auth.session
 const { esJefeDeArea } = require('../services/access.areas');
 
 // `code` le indica al frontend que debe volver al inicio de sesión (otras
-// respuestas 401, como el código de acceso de IvMET, no cierran la sesión).
+// respuestas 401, como el código de acceso de VeriMET, no cierran la sesión).
 const sesionInvalida = (res, message) => res.status(401).json({ success: false, code: 'SESSION_INVALID', message });
 
 /**

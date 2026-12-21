@@ -121,7 +121,7 @@ function EquipmentView({ clientId, workspace, revision, open, onSaved }) {
                   <th>Planta</th>
                   <th>Marca y modelo</th>
                   <th>Catálogo</th>
-                  <th>App IvMET</th>
+                  <th>App VeriMET</th>
                   <th>
                     <span className="sr-only">Acciones</span>
                   </th>
@@ -281,7 +281,7 @@ function EquipmentView({ clientId, workspace, revision, open, onSaved }) {
                 setSelected(null);
               }}
             >
-              <Settings2 size={16} /> Disponibilidad en IvMET
+              <Settings2 size={16} /> Disponibilidad en VeriMET
             </button>
           </footer>
         </dialog>
@@ -654,7 +654,7 @@ function CommercialView({ workspace, open }) {
 }
 function PatternsView() {
   return <>
-    <SectionTitle title="Configuración privada del cliente" description="El cliente organiza su operación desde la app IvMET." />
+    <SectionTitle title="Configuración privada del cliente" description="El cliente organiza su operación desde la app VeriMET." />
     <p className="iv-notice">Las áreas, los patrones, sus certificados y los planes metrológicos ya no se registran desde DataMET+. El jefe de calidad define y asigna los planes en la app; los usuarios del cliente validan las fichas y registran sus áreas y patrones.</p>
     <p className="iv-notice">Ubicación permite sugerir áreas por planta. Las correcciones son privadas; solo las autorizadas expresamente aparecen en «Actualizaciones de balanzas».</p>
   </>;

@@ -12,6 +12,16 @@
   --iv-surface: rgb(var(--c-surface));
   --iv-surface-2: rgb(var(--c-surface-2));
   --iv-accent: rgb(var(--c-fg));
+  /* Marca de VeriMET: aro en acero profundo, fiel en acero. */
+  --iv-mark-ring: #2c455d;
+  --iv-mark-needle: #597ea3;
+}
+.dark .iv-app,
+.dark .iv-dialog,
+.dark .iv-detail,
+.dark .iv-select-menu {
+  --iv-mark-ring: #e8eaeb;
+  --iv-mark-needle: #94bce3;
 }
 .iv-app {
   display: flex;

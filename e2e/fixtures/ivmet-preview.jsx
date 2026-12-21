@@ -355,7 +355,7 @@ const opsEquipmentUpdate = {
     customer:{ubicacion:'Control de calidad',cod_interno:'CC-01',marca:'METTLER TOLEDO',modelo:'MS6002TS',serie:'DEMO-001'},
   },
 };
-// Balanza que el cliente registró en IvMET: sin código de Métrica ni catálogo de DataMET.
+// Balanza que el cliente registró en VeriMET: sin código de Métrica ni catálogo de DataMET.
 const opsRegistrationUpdate = {
   id:id(821),
   cliente_id:id(1),
@@ -382,7 +382,7 @@ window.fetch = async (input, options = {}) => {
   const url = new URL(input, window.location.origin);
   const path = url.pathname.split('/ivmet/')[1];
   if (!path)
-    throw new Error('La prueba bloquea cualquier solicitud fuera de IvMET.');
+    throw new Error('La prueba bloquea cualquier solicitud fuera de VeriMET.');
   if (path === 'access')
     return Response.json({
       success: true,
@@ -434,7 +434,7 @@ window.fetch = async (input, options = {}) => {
     return Response.json(
       {
         code: 'IVMET_ACCESS_CODE_REQUIRED',
-        message: 'Gestión IvMET se encuentra en desarrollo.',
+        message: 'Gestión VeriMET se encuentra en desarrollo.',
       },
       { status: 403 },
     );

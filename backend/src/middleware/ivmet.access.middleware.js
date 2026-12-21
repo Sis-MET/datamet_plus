@@ -26,7 +26,7 @@ function createAccessMiddleware(
       try {
         const data = await service.unlock({ ...context(req), body: req.body });
         return res.json({ success: true, data });
-      } catch (error) {
+      } catch (error) { 
         // Nunca imprimir el body, el código, el hash ni los tokens.
         if (error.retryAfter) res.set('Retry-After', String(error.retryAfter));
         return res
@@ -50,7 +50,7 @@ function createAccessMiddleware(
           success: false,
           code: 'IVMET_ACCESS_CODE_REQUIRED',
           message:
-            'Gestión IvMET se encuentra en desarrollo. Introduce el código de acceso autorizado.',
+            'Gestión VeriMET se encuentra en desarrollo. Introduce el código de acceso autorizado.',
         });
     },
   };

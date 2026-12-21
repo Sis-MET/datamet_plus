@@ -7,7 +7,7 @@ const grant = {
   expiresAt: new Date(start + 60000).toISOString(),
 };
 
-describe('pase temporal IvMET, solo en memoria', () => {
+describe('pase temporal VeriMET, solo en memoria', () => {
   it('empieza bloqueado; notifica el desbloqueo y el cierre sin persistirlo', () => {
     const session = createAccessSession(
       () => 'login',

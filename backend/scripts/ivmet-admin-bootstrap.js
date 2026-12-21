@@ -13,7 +13,7 @@ async function main() {
   try {
     username = (
       await prompt.question(
-        'Usuario existente de DataMET+ que será administrador IvMET: '
+        'Usuario existente de DataMET+ que será administrador VeriMET: '
       )
     )
       .trim()
@@ -57,7 +57,7 @@ async function main() {
           : 'No se pudo registrar. Comprueba la migración 202608280002 y la configuración de Supabase.'
       );
     console.log(
-      'Administrador IvMET registrado. No se cambiaron contraseñas ni permisos en DataMET.'
+      'Administrador VeriMET registrado. No se cambiaron contraseñas ni permisos en DataMET.'
     );
   } finally {
     await pool.close();

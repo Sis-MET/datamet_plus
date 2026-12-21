@@ -72,7 +72,7 @@ const plans = [
 ];
 const context = { clientId, record, workspace, plans };
 
-describe('formularios IvMET y contrato real del backend', () => {
+describe('formularios VeriMET y contrato real del backend', () => {
   it('crear y editar un plan no pide ni envía códigos manuales', () => {
     for (const ctx of [{}, context]) {
       const config = actionConfig('plan.save', ctx);

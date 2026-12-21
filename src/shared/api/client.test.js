@@ -37,7 +37,7 @@ test('avisa a la app cuando el servidor invalida la sesión', async () => {
   expect(evento.detail.message).toBe('Tu usuario ya no está activo.');
 });
 
-test('otros 401 (credenciales, código de IvMET) no cierran la sesión', async () => {
+test('otros 401 (credenciales, código de VeriMET) no cierran la sesión', async () => {
   const dispatchEvent = vi.fn();
   vi.stubGlobal('dispatchEvent', dispatchEvent);
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(respuesta401({ message: 'Credenciales inválidas' })));

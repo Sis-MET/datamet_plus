@@ -106,7 +106,7 @@ export function actionConfig(
             type: 'checkbox',
             hint: 'A medida (si no, solo las predefinidas)',
           }),
-          input('visible', 'App IvMET', {
+          input('visible', 'App VeriMET', {
             type: 'checkbox',
             hint: 'Ofrecerlo en «Mi plan»',
           }),
@@ -535,7 +535,7 @@ export function actionConfig(
       title: 'Revocar licencia',
       danger: true,
       description:
-        'El usuario pierde acceso a la operación de IvMET y se libera su cupo. El historial se conserva.',
+        'El usuario pierde acceso a la operación de VeriMET y se libera su cupo. El historial se conserva.',
       values: { clientId, id: record.id, reason: '' },
       fields: [reason],
     }),
@@ -632,7 +632,7 @@ export function actionConfig(
         enabled: record.habilitado,
       },
       fields: [
-        input('enabled', 'Disponibilidad en IvMET', {
+        input('enabled', 'Disponibilidad en VeriMET', {
           type: 'checkbox',
           hint: 'Permitir al cliente configurar esta balanza en su app',
         }),

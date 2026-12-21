@@ -34,7 +34,7 @@ const respond = (handler) => async (req, res) => {
       code: error.code || 'IVMET_UNAVAILABLE',
       message: error.statusCode
         ? error.message
-        : 'IvMET no está disponible. Comprueba la conexión y reintenta.',
+        : 'VeriMET no está disponible. Comprueba la conexión y reintenta.',
     });
   }
 };

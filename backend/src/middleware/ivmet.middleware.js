@@ -4,13 +4,13 @@ const { getPool, sql } = require('../config/db');
 const requireIvmetEnabled = (_req, res, next) => {
   if (env.ivmet.enabled && !env.ivmet.configurationReady) return res.status(503).json({
     success:false,code:'IVMET_CONFIGURATION_INCOMPLETE',
-    message:'IvMET está habilitado, pero falta configurar su conexión con Supabase en el backend. No es un error del código de acceso. Ejecuta ivmet:doctor en el servidor.',
+    message:'VeriMET está habilitado, pero falta configurar su conexión con Supabase en el backend. No es un error del código de acceso. Ejecuta ivmet:doctor en el servidor.',
   });
   if (!env.ivmet.enabled) {
     return res.status(503).json({
       success: false,
       code: 'IVMET_DISABLED',
-      message: 'Gestion IvMET aun no esta habilitada en este servidor',
+      message: 'Gestion VeriMET aun no esta habilitada en este servidor',
     });
   }
 
@@ -25,7 +25,7 @@ const requireIvmetAdmin = (req, res, next) => {
   return res.status(403).json({
     success: false,
     code: 'IVMET_ACCESS_DENIED',
-    message: 'Se requiere acceso administrativo de nivel 3 para Gestion IvMET',
+    message: 'Se requiere acceso administrativo de nivel 3 para Gestion VeriMET',
   });
 };
 

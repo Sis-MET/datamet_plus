@@ -177,7 +177,7 @@ export function OnboardingDialog({
             Solo se sincronizarán las plantas y balanzas que selecciones. No se
             importa todo DataMET.
             {scope &&
-              ' Las incorporaciones anteriores se conservan. Para bloquear una balanza utiliza su configuración IvMET.'}
+              ' Las incorporaciones anteriores se conservan. Para bloquear una balanza utiliza su configuración VeriMET.'}
           </p>
           {existing && (
             <div className="iv-notice" role="status">

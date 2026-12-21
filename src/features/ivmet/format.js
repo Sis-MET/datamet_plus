@@ -14,7 +14,7 @@ export const endless = (value) => value === 'infinity';
 export const money = (value, currency = 'BOB') =>
   `${currency} ${value ?? '0.00'}`;
 export const versionOf = (row) => String(row?.row_version ?? '0');
-// Una balanza registrada por el cliente en IvMET no tiene código de Métrica.
+// Una balanza registrada por el cliente en VeriMET no tiene código de Métrica.
 export const equipmentLabel = (equipment = {}) =>
   equipment.cod_metrica ||
   (equipment.origen === 'CLIENTE'

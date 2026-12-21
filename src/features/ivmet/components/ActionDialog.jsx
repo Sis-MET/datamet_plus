@@ -56,7 +56,7 @@ export function ActionDialog({ config, onClose, onSaved }) {
       <form onSubmit={submit}>
         <header>
           <div>
-            <span className="iv-eyebrow">Gestión IvMET</span>
+            <span className="iv-eyebrow">Gestión VeriMET</span>
             <h2 id="iv-action-title">{config.title}</h2>
           </div>
           <button

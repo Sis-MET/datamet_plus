@@ -23,7 +23,7 @@ describe('acceso a los apartados por área', () => {
     for (const view of ['calibration', 'ivmet']) expect(canUseView(view, comercial)).toBe(false);
     // Comercial consulta Soporte técnico (informes emitidos y próximos servicios).
     expect(canUseView('soporte', comercial)).toBe(true);
-    // Gestión IvMET: por ahora solo Sistemas, aunque el área coincida con algo.
+    // Gestión VeriMET: por ahora solo Sistemas, aunque el área coincida con algo.
     expect(canUseView('ivmet', { area: 'Sistemas', acceso_cron: '2' })).toBe(false);
     // Los demás apartados son de todos.
     expect(canUseView('rim', comercial)).toBe(true);
@@ -81,7 +81,7 @@ describe('acceso a los apartados por área', () => {
     expect(secciones(soporte, 'rim')).toEqual(['registros', 'numeracion', 'nuevo']);
     expect(secciones(calibracion, 'calibration')).toEqual(['cronograma', 'equipos', 'actividades', 'certificados', 'alertas', 'cumplimiento', 'servicemet']);
     expect(secciones(soporte, 'soporte')).toEqual(['informes', 'proximos', 'avisos']);
-    // Sin secciones: Cronograma e IvMET (este tiene su propio menú).
+    // Sin secciones: Cronograma e VeriMET (este tiene su propio menú).
     expect(secciones(sistemas, 'calendar')).toEqual([]);
     expect(secciones(sistemas, 'ivmet')).toEqual([]);
   });

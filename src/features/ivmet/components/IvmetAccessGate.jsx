@@ -138,7 +138,7 @@ export function IvmetAccessGate({ children, onExit }) {
             <Code2 size={13} aria-hidden="true" /> En desarrollo
           </span>
         </div>
-        <h1 id="iv-access-title">Gestión IvMET</h1>
+        <h1 id="iv-access-title">Gestión VeriMET</h1>
         <p className="iv-access-description">
           Este módulo se encuentra en desarrollo y todavía no está disponible
           para uso general.

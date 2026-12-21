@@ -42,7 +42,7 @@ async function main() {
   const result = diagnose(file, process.env);
   if (process.argv.includes('--verify-code')) {
     const code = await readHidden(
-      'Código IvMET que estás introduciendo (oculto): '
+      'Código VeriMET que estás introduciendo (oculto): '
     );
     const effective = { ...file, ...process.env };
     result.coincideConArchivo =

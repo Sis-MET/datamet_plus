@@ -23,6 +23,7 @@ import {
 import { toast } from 'sonner';
 import { useIvmetQuery } from './useIvmetQuery';
 import { actionConfig } from './actions';
+import VerimetMark from './components/VerimetMark';
 import { dateText, money, planLimitsText } from './format';
 import {
   Badge,
@@ -133,7 +134,7 @@ function Clients({
                           ? `${c.onboarding.plants.length} plantas · ${c.onboarding.equipmentCount} balanzas autorizadas`
                           : 'Incorporación en curso'
                         : c.origin === 'AUTOREGISTRO'
-                          ? 'Registrada desde la app IvMET'
+                          ? 'Registrada desde la app VeriMET'
                           : c.razon_social || 'Catálogo sincronizado desde DataMET'}
                     </p>
                     {commercial && c.openUpgradeRequest && (
@@ -266,7 +267,7 @@ function Plans({ query, open }) {
                 </header>
                 <span className="iv-eyebrow code">{p.codigo}</span>
                 <h3>{p.nombre}</h3>
-                <p>{p.descripcion || 'Plan comercial IvMET'}</p>
+                <p>{p.descripcion || 'Plan comercial VeriMET'}</p>
                 <div className="iv-plan-seats">
                   <strong>{p.cuentas_incluidas}</strong>
                   <span>
@@ -523,7 +524,7 @@ function IvmetWorkspace({ onLock, capabilities }) {
   const refresh = () => setRevision((r) => r + 1);
   const saved = (message) => {
     refresh();
-    toast.success(message || 'Operación guardada en IvMET');
+    toast.success(message || 'Operación guardada en VeriMET');
   };
   const navigate = (id) => {
     setSection(id);
@@ -533,14 +534,16 @@ function IvmetWorkspace({ onLock, capabilities }) {
     <main className="iv-app">
       <aside className="iv-rail">
         <div className="iv-brand">
-          <span>Iv</span>
+          <VerimetMark />
           <div>
-            <strong>IvMET</strong>
+            <strong>
+              Veri<b>MET</b>
+            </strong>
             <small>Gestión de clientes</small>
           </div>
         </div>
         <span className="iv-nav-label">Administración</span>
-        <nav aria-label="Administración IvMET">
+        <nav aria-label="Administración VeriMET">
           {visibleNavigation.map(([id, label, icon]) => (
             <button
               key={id}
@@ -581,7 +584,7 @@ function IvmetWorkspace({ onLock, capabilities }) {
         <header className="iv-topbar">
           <div>
             <span className="iv-breadcrumb">
-              Gestión IvMET <ChevronRight size={13} />{' '}
+              Gestión VeriMET <ChevronRight size={13} />{' '}
               {clientId
                 ? 'Ficha del cliente'
                 : navigation.find((n) => n[0] === section)?.[1]}
@@ -597,7 +600,7 @@ function IvmetWorkspace({ onLock, capabilities }) {
           </div>
           <button
             className="iv-icon-button"
-            aria-label="Actualizar Gestión IvMET"
+            aria-label="Actualizar Gestión VeriMET"
             onClick={refresh}
           >
             <RefreshCw
@@ -690,7 +693,7 @@ function IvmetWorkspace({ onLock, capabilities }) {
           )}
         </div>
         <footer className="iv-page-footer">
-          <span>Métrica Ltda. · Centro de gestión IvMET</span>
+          <span>Métrica Ltda. · Centro de gestión VeriMET</span>
           <span>La evidencia metrológica se conserva sin alteraciones</span>
         </footer>
       </section>

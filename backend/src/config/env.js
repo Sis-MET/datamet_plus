@@ -38,8 +38,8 @@ if (ivmetEnabled) {
   }
 
   if (missingIvmetVars.length > 0) {
-    // Una configuración incompleta de IvMET no debe derribar el resto de DataMET+.
-    console.warn('IvMET no disponible: faltan variables ' + missingIvmetVars.join(', '));
+    // Una configuración incompleta de VeriMET no debe derribar el resto de DataMET+.
+    console.warn('VeriMET no disponible: faltan variables ' + missingIvmetVars.join(', '));
   }
 }
 

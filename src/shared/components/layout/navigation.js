@@ -169,7 +169,7 @@ export const APP_VIEWS = {
   },
   ivmet: {
     id: 'ivmet',
-    label: 'Gestión IvMET',
+    label: 'Gestión VeriMET',
     description: 'Clientes, licencias y sincronización',
     icon: ShieldCheck,
     inNav: true,

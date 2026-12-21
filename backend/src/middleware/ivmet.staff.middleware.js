@@ -58,7 +58,7 @@ function createStaffMiddleware(service = createOperations()) {
         !['commercial', 'support'].some((c) => staff?.capabilities?.includes(c))
       )
         throw Object.assign(
-          new Error('Tu permiso interno IvMET no permite esta operación.'),
+          new Error('Tu permiso interno VeriMET no permite esta operación.'),
           { statusCode: 403, code: 'STAFF_PERMISSION_REQUIRED' }
         );
       req.ivmetStaff = staff;
@@ -71,7 +71,7 @@ function createStaffMiddleware(service = createOperations()) {
           code: error.code || 'STAFF_UNAVAILABLE',
           message: error.statusCode
             ? error.message
-            : 'No se pudo comprobar tu permiso IvMET.',
+            : 'No se pudo comprobar tu permiso VeriMET.',
         });
     }
   };

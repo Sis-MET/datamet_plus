@@ -66,7 +66,7 @@ test('solo nivel 3 y sesión vigente; la concesión no amplía la sesión princi
   );
 });
 
-test('sin hash o con configuración inválida falla cerrado solo el acceso IvMET', async () => {
+test('sin hash o con configuración inválida falla cerrado solo el acceso VeriMET', async () => {
   for (const config of [
     { codeHash: '' },
     { codeHash: 'invalid' },
@@ -184,7 +184,7 @@ test('rotar el hash del código o el secreto principal invalida concesiones ante
   }
 });
 
-test('HTTP: toda la API IvMET exige login, nivel actual 3 y código; no afecta otras rutas', async (t) => {
+test('HTTP: toda la API VeriMET exige login, nivel actual 3 y código; no afecta otras rutas', async (t) => {
   Object.assign(process.env, {
     PORT: '5000',
     DB_SERVER: 'isolated.invalid',
@@ -217,7 +217,7 @@ test('HTTP: toda la API IvMET exige login, nivel actual 3 y código; no afecta o
           input() {
             return this;
           },
-          // Sirve a la sesión (`protect`) y al nivel actual de IvMET.
+          // Sirve a la sesión (`protect`) y al nivel actual de VeriMET.
           query: async () => ({ recordset: [{ id: 1, usuario: user.usuario, estado: 'ACTIVO', acceso_cron: currentRole }] }),
         }),
       }),

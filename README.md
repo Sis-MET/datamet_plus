@@ -1,6 +1,6 @@
 # DataMET+
 
-Aplicación interna de Métrica Ltda. que reúne el apartado RIM (registros, numeración y formulario), el cronograma operativo, el cronograma de calibración, los informes de soporte técnico y la administración de IvMET.
+Aplicación interna de Métrica Ltda. que reúne el apartado RIM (registros, numeración y formulario), el cronograma operativo, el cronograma de calibración, los informes de soporte técnico y la administración de VeriMET (antes IvMET).
 
 ## Características
 
@@ -10,9 +10,9 @@ Aplicación interna de Métrica Ltda. que reúne el apartado RIM (registros, num
 - **Evidencias:** Subida de fotos con drag & drop y previsualización.
 - **Diseño con la marca Métrica:** la paleta del sitio de Métrica (blanco hueso, amarillo y azul METTLER TOLEDO) en tokens de `src/index.css`, con tema claro y oscuro (sigue al sistema hasta que se elige uno desde la barra superior), tipografía Figtree autoalojada y vidrio solo en capas flotantes (barra superior, menús, avisos).
 - **Barra lateral:** módulos, sesión y cierre de sesión; se oculta o muestra con `Ctrl+B` (`⌘B` en macOS) y en móvil se abre como panel.
-- **Acceso por área:** todos ven Calibración, Soporte técnico y Gestión IvMET en la barra lateral, pero solo los usa el personal de su área (Calibración, Soporte Técnico; IvMET por ahora solo Sistemas). Sistemas, que en `DATA_USERS` es el nivel 3 (`acceso_cron = 3`), entra a todos para revisar errores. Quien no es del área ve un candado en el menú y, al abrirlo, el apartado difuminado con un aviso; el apartado no se monta ni pide datos, y el backend responde 403 (`AREA_ACCESS_DENIED`) a sus rutas (`backend/src/services/access.areas.js`). **Comercial solo consulta Soporte técnico:** ve los informes emitidos y los próximos servicios, sin modificar nada (ver *Consulta de Comercial*).
+- **Acceso por área:** todos ven Calibración, Soporte técnico y Gestión VeriMET en la barra lateral, pero solo los usa el personal de su área (Calibración, Soporte Técnico; VeriMET por ahora solo Sistemas). Sistemas, que en `DATA_USERS` es el nivel 3 (`acceso_cron = 3`), entra a todos para revisar errores. Quien no es del área ve un candado en el menú y, al abrirlo, el apartado difuminado con un aviso; el apartado no se monta ni pide datos, y el backend responde 403 (`AREA_ACCESS_DENIED`) a sus rutas (`backend/src/services/access.areas.js`). **Comercial solo consulta Soporte técnico:** ve los informes emitidos y los próximos servicios, sin modificar nada (ver *Consulta de Comercial*).
 - **Responsive:** Adaptable a dispositivos móviles y escritorio.
-- **Gestión IvMET:** panel administrativo para clientes contratados, licencias, planes y revisión del catálogo sincronizado.
+- **Gestión VeriMET:** panel administrativo para clientes contratados, licencias, planes y revisión del catálogo sincronizado.
 - **Cronograma del personal:** actividades por persona y vehículo. Escriben los niveles 2 y 3 y los jefes de área. Los jefes de área (cargo «Jefe de Area», sin importar tildes ni mayúsculas) editan libremente todas las actividades: también las de fechas pasadas y las que reservan un vehículo a nombre de otra persona. El resto del nivel 2 edita de hoy en adelante y solo sus propias reservas de vehículo; Sistemas (nivel 3), todo. El servidor aplica las mismas reglas (`vehicleReservation.policy.js`).
 - **Calibración:** plan anual de calibraciones, verificaciones internas y actividades del área, con alertas en el cronograma y por correo.
 - **Soporte técnico:** informes de los 8 servicios del área a partir de lo que sube ServiceMET, con el diseño de las plantillas Excel, fotografías, edición con historial, emisión y PDF; y los próximos servicios que sugieren los técnicos, con línea de tiempo, seguimiento y avisos por correo.
@@ -903,7 +903,11 @@ de nadie, comprobarlo con `tienePermiso` en el backend y marcar la sección con
 > la forma esperada de cumplirlo; el cambio debe hacerse a la vez en todos los
 > sistemas que usan esa tabla.
 
-## Gestión IvMET
+## Gestión VeriMET
+
+La app se llamaba IvMET. El repositorio, las rutas `/api/ivmet`, las
+variables `IVMET_*`, la cabecera `X-Ivmet-Access` y los scripts `ivmet:*`
+conservan ese nombre: son identificadores técnicos ya desplegados.
 
 El navegador consume exclusivamente `/api/ivmet/*` con el JWT de DataMET+. La conexión administrativa con Supabase ocurre en el backend y requiere un usuario de DataMET+ con `acceso_cron = 3`. Por ahora solo lo usa Sistemas: el resto del personal lo ve en la barra lateral con candado y, al abrirlo, el aviso de acceso restringido.
 
@@ -937,7 +941,7 @@ Rutas principales:
 - `GET /api/ivmet/integration`
 - `POST /api/ivmet/actions/:action`
 
-### Acceso temporal de desarrollo a IvMET
+### Acceso temporal de desarrollo a VeriMET
 
 El gestor muestra **En desarrollo** y requiere, además del nivel 3, un código
 validado en el backend. No carga datos antes de desbloquearlo. Configura
@@ -1007,7 +1011,7 @@ El frontend y el backend se deben actualizar juntos. Consulta la
 ## Tecnologías
 
 - **Frontend:** React 19, Vite, Tailwind CSS, React Hook Form + Zod, React PDF, Lucide React.
-- **Backend:** Node.js con Express, SQL Server (`mssql`), JWT, Zod, Nodemailer; Supabase para IvMET.
+- **Backend:** Node.js con Express, SQL Server (`mssql`), JWT, Zod, Nodemailer; Supabase para VeriMET.
 - **Pruebas:** Vitest (frontend), `node:test` (backend) y Playwright (de punta a punta).
 
 ## Instalación y ejecución
@@ -1038,4 +1042,4 @@ Desde la carpeta del repositorio:
 - `src/config/` y `src/utils/`: dirección de la API, validaciones y PDF del formulario RIM.
 - `backend/src/`: `routes` → `controllers` → `services`; `config` tiene la conexión, el entorno y las migraciones SQL.
 - `backend/tests/`, `e2e/`: pruebas del backend y de punta a punta.
-- `docs/` y `deploy/`: guías de IvMET, Soporte técnico, HTTPS de oficina y despliegue.
+- `docs/` y `deploy/`: guías de VeriMET, Soporte técnico, HTTPS de oficina y despliegue.
