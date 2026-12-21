@@ -69,48 +69,55 @@
   --theme-transition-duration: 260ms;
 }
 
-/* Oscuro: azul noche en lugar de negro, del mismo tono que METTLER TOLEDO. */
+/* Oscuro: negro neutro, apenas frío (sin el tinte cálido que amarilleaba los
+   grises), tarjetas un escalón más claras que el fondo y texto casi blanco.
+   Lo importante va en blanco (fg) y lo secundario en un gris claro que se
+   sigue leyendo bien. Contraste del texto sobre la superficie: fg 17,3:1,
+   muted 10,9:1, subtle 6,7:1. */
 .dark {
   color-scheme: dark;
 
-  --c-canvas: 10 16 27;
-  --c-surface: 16 24 38;
-  --c-surface-2: 22 32 49;
-  --c-surface-3: 31 43 63;
-  --c-line: 35 47 66;
-  --c-line-strong: 51 66 89;
-  --c-fg: 233 238 245;
-  --c-fg-muted: 164 177 197;
-  --c-fg-subtle: 135 150 172;
+  --c-canvas: 9 9 11;
+  --c-surface: 22 22 26;
+  --c-surface-2: 30 30 35;
+  --c-surface-3: 40 40 46;
+  --c-line: 44 44 51;
+  --c-line-strong: 66 66 75;
+  --c-fg: 250 250 251;
+  --c-fg-muted: 200 201 208;
+  --c-fg-subtle: 156 157 168;
 
   --c-brand: 249 227 0;
   --c-brand-hover: 255 236 51;
   --c-brand-fg: 22 22 20;
 
-  --c-accent: 40 104 182;
-  --c-accent-hover: 56 121 200;
+  --c-accent: 46 110 190;
+  --c-accent-hover: 60 126 206;
   --c-accent-fg: 255 255 255;
 
   --c-focus: 249 227 0;
   --c-success: 74 222 128;
   --c-warning: 251 191 36;
   --c-danger: 248 113 113;
-  --c-info: 126 167 211;
+  /* Enlaces y datos informativos: un azul vivo que se distingue del texto. */
+  --c-info: 125 178 255;
 
-  --shadow-xs: 0 1px 2px rgb(0 8 20 / 0.45);
-  --shadow-card: 0 1px 2px rgb(0 8 20 / 0.35), 0 8px 24px -12px rgb(0 8 20 / 0.55);
-  --shadow-pop: 0 2px 8px -2px rgb(0 8 20 / 0.55), 0 20px 48px -12px rgb(0 8 20 / 0.75);
-  --shadow-dialog: 0 4px 16px -4px rgb(0 8 20 / 0.55), 0 40px 96px -24px rgb(0 8 20 / 0.9);
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --shadow-pop: 0 2px 8px -2px rgb(0 0 0 / 0.5), 0 20px 48px -12px rgb(0 0 0 / 0.7);
+  --shadow-dialog: 0 4px 16px -4px rgb(0 0 0 / 0.5), 0 40px 96px -24px rgb(0 0 0 / 0.85);
 
-  --glass-bg: rgb(22 32 49 / 0.7);
-  --glass-bar: rgb(10 16 27 / 0.72);
+  --glass-bg: rgb(30 30 35 / 0.78);
+  --glass-bar: rgb(9 9 11 / 0.78);
   --glass-border: rgb(255 255 255 / 0.08);
   --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.05);
-  --scrim: rgb(2 8 18 / 0.6);
+  --scrim: rgb(0 0 0 / 0.58);
 }
 
-/* Barra lateral en azul METTLER TOLEDO (#002a5a en claro, más profundo en
-   oscuro). Redefine los tokens dentro de ella: sus componentes no cambian. */
+/* Azul METTLER TOLEDO (#002a5a): la barra lateral en el tema claro y el
+   panel de marca del inicio de sesión. Redefine los tokens dentro de ella:
+   sus componentes no cambian. En oscuro, la barra lateral toma el fondo
+   (.dark .theme-navy.app-sidebar). */
 .theme-navy {
   color-scheme: dark;
 
@@ -140,16 +147,44 @@
   color: rgb(var(--c-fg));
 }
 
+/* En oscuro la barra lateral toma el color del fondo: hereda los tokens de
+   .dark (el azul queda solo en el panel de marca del inicio de sesión). La
+   separa del contenido su borde. */
+.dark .theme-navy.app-sidebar {
+  --c-canvas: inherit;
+  --c-surface: inherit;
+  --c-surface-2: inherit;
+  --c-surface-3: inherit;
+  --c-line: inherit;
+  --c-line-strong: inherit;
+  --c-fg: inherit;
+  --c-fg-muted: inherit;
+  --c-fg-subtle: inherit;
+  --c-accent: inherit;
+  --c-accent-hover: inherit;
+  --c-focus: inherit;
+  --c-success: inherit;
+  --c-warning: inherit;
+  --c-danger: inherit;
+  --c-info: inherit;
+  --shadow-xs: inherit;
+  --glass-bg: inherit;
+  --glass-border: inherit;
+  --glass-highlight: inherit;
+  --grid-color: inherit;
+  --grid-glow: inherit;
+}
+
 .dark .theme-navy {
-  --c-canvas: 4 19 40;
-  --c-surface: 16 38 68;
-  --c-surface-2: 11 30 56;
-  --c-surface-3: 24 48 82;
-  --c-line: 24 46 77;
-  --c-line-strong: 42 68 104;
-  --c-fg-muted: 182 198 220;
-  --c-fg-subtle: 140 163 193;
-  --glass-bg: rgb(4 19 40 / 0.94);
+  --c-canvas: 7 29 60;
+  --c-surface: 18 44 80;
+  --c-surface-2: 12 36 70;
+  --c-surface-3: 26 54 94;
+  --c-line: 26 52 88;
+  --c-line-strong: 46 76 116;
+  --c-fg-muted: 186 201 222;
+  --c-fg-subtle: 146 168 197;
+  --glass-bg: rgb(7 29 60 / 0.95);
 }
 
 /* El cambio de tema anima los colores de toda la interfaz a la vez. Se impone
@@ -1374,7 +1409,7 @@
    RETÍCULA DE PLANO TÉCNICO (la del sitio de Métrica)
    Detrás del contenido, nunca en la barra lateral. Se ve en los espacios
    entre tarjetas (que conservan su superficie sólida) y se desvanece desde
-   la esquina superior derecha. En oscuro suma el brillo azul METTLER.
+   la esquina superior derecha. En oscuro, líneas neutras y un brillo azul tenue.
    ═══════════════════════════════════════════════════════════════════════════ */
 :root {
   --grid-color: rgb(23 23 22 / 0.06);
@@ -1384,8 +1419,8 @@
 }
 
 .dark {
-  --grid-color: rgb(150 180 220 / 0.075);
-  --grid-glow: radial-gradient(900px 560px at 82% -8%, rgb(74 127 189 / 0.16), transparent 70%);
+  --grid-color: rgb(255 255 255 / 0.045);
+  --grid-glow: radial-gradient(900px 560px at 82% -8%, rgb(96 140 255 / 0.07), transparent 70%);
 }
 
 .theme-navy {

@@ -412,7 +412,7 @@ export function Sidebar({
         aria-label="Barra lateral"
         inert={!isOpen}
         className={cn(
-          'theme-navy sticky top-0 z-30 h-dvh shrink-0 overflow-hidden border-r bg-canvas transition-[width,border-color,visibility] duration-300 ease-expo',
+          'theme-navy app-sidebar sticky top-0 z-30 h-dvh shrink-0 overflow-hidden border-r bg-canvas transition-[width,border-color,visibility] duration-300 ease-expo',
           isOpen ? 'visible w-[var(--sidebar-width)] border-line' : 'invisible w-0 border-transparent'
         )}
       >
@@ -439,7 +439,7 @@ export function Sidebar({
         aria-label="Menú de navegación"
         inert={!isOpen}
         className={cn(
-          'theme-navy glass fixed inset-y-2 left-2 z-[61] w-[min(20rem,calc(100vw-1rem))] overflow-hidden rounded-[20px] border',
+          'theme-navy app-sidebar glass fixed inset-y-2 left-2 z-[61] w-[min(20rem,calc(100vw-1rem))] overflow-hidden rounded-[20px] border',
           // Entra con la curva de Métrica; sale más rápido y sin rebote.
           isOpen
             ? 'visible translate-x-0 opacity-100 transition-[transform,opacity,visibility] duration-300 ease-expo'
