@@ -219,7 +219,26 @@ Marca: ✔ correcto según la norma · ⚠ discutible o incompleto · ✖ error.
 
 ### 4.5 Cargas de sustitución (RECA A110:K125, VALORES BW246:CD265, macro DATAMET)
 
-- ✔ Método 1: u²(LTn) = n²·u²(mref) + 2(n − 1)·u²(I) (EURAMET 7.1.2-16a).
+- ✖ Método 1 (revisado el 2026-11-13 con MONOPOL 0103-11-056, celdas
+  CÁLCULOS G58:W59): la macro calcula
+  u²(LTn) = n²·(u(mc)/2)² + 2(n − 1)·(u(I_máx)/2)², con u(mc) de los 500 kg y
+  u(I_máx) la de la carga mayor del ensayo. Tiene la forma de 16a, pero divide
+  por 2 dos incertidumbres que ya son típicas, y usa en todos los pasos la u(I)
+  de la carga mayor (en un doble rango, con d₀ del rango 2) en vez de la de
+  cada paso. Después CÁLCULOS trata la carga de sustitución como una pesa con
+  U = 2·u(LTn): u(δmc) = U/2 y además una deriva D = 1·U (u = U/√3), que la
+  sustitución no tiene, porque se determina en la misma calibración y la
+  deriva de las pesas ya está en u(mref). Queda u(mref) = 1,53·u(LTn). En
+  0103-11-056 da u(E) = 0,281 kg en 1 007,6 y 0,434 kg en 1 567, frente a
+  0,171 y 0,285 kg con EURAMET 7.1.2-15a y 7.1.3-1c, y no puede calcular U en
+  1 567 (repetibilidad «ERROR»). Según el instrumento puede quedar por encima
+  o por debajo: con u(I) parecida en todo el rango, la u(mref) de la macro
+  queda un 24 % por debajo.
+  Simulación reproducible: `backend/scripts/calibracion-simular-planilla-sustitucion.js`
+  replica la macro y CÁLCULOS celda por celda (diferencia máxima 0,007 % con
+  las celdas), corrige los errores uno por uno hasta llegar a DataMET+ y
+  aplica la fórmula a los ejemplos G3 (SIM) y H3 (EURAMET): se aparta de la
+  respuesta publicada entre −6,3 % y +21 %; DataMET+, menos de 0,4 %.
 - ✖ La macro reconoce la sustitución solo si existe una carga **exactamente
   igual a 500**: cualquier otra carga patrón no se procesa.
 - ⚠ Método 2 suma las incertidumbres de las sustituciones linealmente: no
@@ -334,6 +353,7 @@ Marca: ✔ correcto según la norma · ⚠ discutible o incompleto · ✖ error.
 | 15 | CÁLCULOS G24 | Clase deducida de n | Emp de otra clase | Media |
 | 16 | CÁLCULOS C53:D53 | d0 y d en multirango | Incertidumbre de redondeo errónea | Media (verificar) |
 | 17 | VALORES CB254 | Método 2 suma lineal | Sin fundamento normativo documentado | Media |
+| 17b | Macro, CÁLCULOS G58:P64 | Sustitución: incertidumbres típicas divididas otra vez por 2, u(I) de la carga mayor en todos los pasos y deriva D = U sobre la carga de sustitución | u(E) de los puntos de sustitución distinta de EURAMET 7.1.2-15a, por encima o por debajo según el instrumento | Alta |
 | 18 | RECA F13, F8 | Año del certificado con TODAY() y «-26» fijo | Número con el año del registro, no de la calibración (se mantiene por decisión del laboratorio; DataMET+ reproduce la regla sin el «-26» fijo) | Baja |
 | 19 | RECA L95, CERT A121 | Referencia errónea y una alerta que siempre salta | Ruido en la revisión | Baja |
 
