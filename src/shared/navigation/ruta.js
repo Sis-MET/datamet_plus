@@ -14,6 +14,7 @@ export const RUTAS_APARTADO = {
   calibration: 'calibracion',
   soporte: 'soporte',
   comercial: 'comercial',
+  negociaciones: 'negociaciones',
   ivmet: 'ivmet',
   changes: 'sistema/cambios',
   failures: 'sistema/fallas',

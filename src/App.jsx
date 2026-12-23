@@ -29,6 +29,7 @@ const CARGAS = {
   CalibrationPage: () => import('./features/calibration/CalibrationPage'),
   SoportePage: () => import('./features/soporte/SoportePage'),
   ComercialPage: () => import('./features/comercial/ComercialPage'),
+  NegociacionesPage: () => import('./features/negociaciones/NegociacionesPage'),
   IvmetManagementPage: () => import('./features/ivmet/IvmetManagementPage'),
   ChangeControlPage: () => import('./features/system/ChangeControlPage'),
   FailureLogPage: () => import('./features/system/FailureLogPage'),
@@ -43,6 +44,7 @@ const DeparturesPage = perezoso('DeparturesPage');
 const CalibrationPage = perezoso('CalibrationPage');
 const SoportePage = perezoso('SoportePage');
 const ComercialPage = perezoso('ComercialPage');
+const NegociacionesPage = perezoso('NegociacionesPage');
 const IvmetManagementPage = perezoso('IvmetManagementPage');
 const ChangeControlPage = perezoso('ChangeControlPage');
 const FailureLogPage = perezoso('FailureLogPage');
@@ -338,6 +340,8 @@ function App() {
         return <SoportePage />;
       case 'comercial':
         return <ComercialPage currentUser={currentUser} />;
+      case 'negociaciones':
+        return <NegociacionesPage currentUser={currentUser} />;
       case 'departures':
         return <DeparturesPage />;
       case 'changes':

@@ -17,6 +17,7 @@ Aplicación interna de Métrica Ltda. que reúne el apartado RIM (registros, num
 - **Calibración:** plan anual de calibraciones, verificaciones internas y actividades del área, con alertas en el cronograma y por correo.
 - **Soporte técnico:** informes de los 8 servicios del área a partir de lo que sube ServiceMET, con el diseño de las plantillas Excel, fotografías, edición con historial, emisión y PDF; y los próximos servicios que sugieren los técnicos, con línea de tiempo, seguimiento y avisos por correo.
 - **Comercial:** facturas con sus líneas por categoría, pagos aplicados a una o varias facturas y cuentas por cobrar por días de mora, con historial y sin borrar nada; carga inicial desde el Excel de facturación.
+- **Negociaciones (en pruebas):** el CRM propio, con embudos y etapas que cada área configura en pantalla, tablero y ficha con historial.
 - **Control de cambios y registro de fallas:** historial de los cambios del sistema con su validación y aprobación, y registro de las fallas con sus acciones (NB/ISO/IEC 17025, 7.11).
 - **Gestión de permisos:** Sistemas y el jefe de Sistemas conceden permisos con nombre (por ejemplo, ver los tiempos de servicio) a una persona o a un grupo, sin tocar el código; cada cambio queda en un historial que no se modifica ni se borra (7.11.3 a, 8.4).
 
@@ -620,6 +621,35 @@ Despliegue: aplicar la migración `009` (crea `ST_PROXIMOS_SEGUIMIENTO`,
 `ST_AVISOS_AJUSTES`, `ST_AVISOS_CONTACTOS`, `ST_AVISOS_HISTORIAL` y
 `ST_AVISOS_ENVIOS`, y registra el cambio CC-2026-020) y después backend y
 frontend. Mientras no haya destinatarios no sale ningún correo.
+
+## Negociaciones
+
+El CRM propio de DataMET+ (migración 044). Sigue el procedimiento de cada área
+y no al revés: **ninguna etapa está escrita en el código**. Está en pruebas
+(`enPruebas` en `MODULOS.negociaciones`, `access.areas.js`): por ahora solo entra
+Sistemas. No escribe nada en Bitrix24.
+
+- **Tablero** (`/negociaciones/tablero/<embudo>/<ficha>`): las etapas de un
+  embudo con su cantidad y su monto por moneda. Una ficha se arrastra a
+  cualquier etapa; con teclado o en el teléfono se mueve desde la ficha, también
+  a otro embudo. Las etapas de cierre muestran los últimos 30 días; lo anterior
+  se encuentra con la búsqueda.
+- **Ficha:** cliente y planta de DataMET (o el nombre de la empresa, si es un
+  prospecto), qué incluye, monto, cotización, orden de compra, notas e
+  historial. Para crearla basta el título.
+- **Embudos y etapas** (permiso `negociaciones.configurar`; al inicio, los jefes
+  de área): crear, renombrar, ordenar y desactivar. Cada etapa dice qué
+  significa, a los cuántos días sin moverse se marca *detenida* y qué datos pide:
+  «Avisa» deja pasar y lo recuerda, «Obliga» no deja pasar. Al desactivar una
+  etapa se elige a cuál pasan sus fichas.
+
+Nada se borra: una ficha se anula con motivo, y una etapa o un embudo se
+desactivan. `CRM_MOVIMIENTOS` guarda cada paso de cada ficha y
+`CRM_CONFIG_HISTORIAL`, cada cambio de los embudos; la base rechaza modificar o
+borrar sus filas. Si dos personas guardan a la vez, la segunda recibe un aviso.
+
+Migración 044 (embudos y fichas). Reglas sin base de datos en
+`negociaciones.domain.js`.
 
 ## Comercial
 

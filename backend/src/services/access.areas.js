@@ -20,6 +20,9 @@ const MODULOS = {
   // Facturas, pagos y cuentas por cobrar: Administración y Gerencia consultan.
   // En pruebas: por ahora solo Sistemas.
   comercial: { area: 'comercial', nombre: 'Comercial', consulta: ['administracion', 'gerencia'], enPruebas: true },
+  // El CRM propio. En pruebas: solo Sistemas. Al abrirlo entran también las
+  // áreas que hoy crean negociaciones (Calibración y Soporte técnico).
+  negociaciones: { area: 'comercial', nombre: 'Comercial', apartado: 'Negociaciones', consulta: [], enPruebas: true },
 };
 
 /** Niveles de acceso a un apartado: el de su área (o Sistemas) y el de solo consulta. */
@@ -79,7 +82,7 @@ const nivelAcceso = async (user, modulo) => {
 const tieneAcceso = async (user, modulo) => (await nivelAcceso(user, modulo)) === NIVEL.AREA;
 
 const mensajeSinAcceso = (modulo) => (MODULOS[modulo].enPruebas
-  ? `${MODULOS[modulo].nombre} está en pruebas: por ahora solo lo usa Sistemas.`
+  ? `${MODULOS[modulo].apartado || MODULOS[modulo].nombre} está en pruebas: por ahora solo lo usa Sistemas.`
   : `Este apartado es del área de ${MODULOS[modulo].nombre}. No perteneces al área o no estás autorizado para acceder.`);
 
 const mensajeSoloConsulta = (modulo) => `Tu área solo consulta este apartado. Lo modifica el área de ${MODULOS[modulo].nombre}.`;

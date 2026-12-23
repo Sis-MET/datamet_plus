@@ -105,7 +105,7 @@ test('Comercial en pruebas: solo Sistemas entra; su área y quien lo consulta re
   t.after(async () => { MODULOS.comercial.enPruebas = original; await cerrar(); });
 
   // El menú sabe que está en pruebas.
-  assert.deepEqual((await pedir(base, 3, '/api/sistema/permisos/mios')).body.data.enPruebas, ['comercial']);
+  assert.deepEqual((await pedir(base, 3, '/api/sistema/permisos/mios')).body.data.enPruebas, ['comercial', 'negociaciones']);
   // El jefe y el personal de Comercial, y Administración, que lo consulta.
   for (const id of [2, 3, 11]) {
     for (const ruta of ['/api/comercial/acceso', '/api/comercial/comisiones']) {
@@ -123,7 +123,7 @@ test('Comercial en pruebas: solo Sistemas entra; su área y quien lo consulta re
   MODULOS.comercial.enPruebas = false;
   assert.deepEqual((await pedir(base, 3, '/api/comercial/acceso')).body.data, { nivel: 'area' });
   assert.deepEqual((await pedir(base, 11, '/api/comercial/acceso')).body.data, { nivel: 'consulta' });
-  assert.deepEqual((await pedir(base, 3, '/api/sistema/permisos/mios')).body.data.enPruebas, []);
+  assert.deepEqual((await pedir(base, 3, '/api/sistema/permisos/mios')).body.data.enPruebas, ['negociaciones']);
 });
 
 test('la gestión de permisos solo la abren y modifican Sistemas y el jefe de Sistemas', async (t) => {

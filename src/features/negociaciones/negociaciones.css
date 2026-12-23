@@ -1,0 +1,64 @@
+/*
+ * Negociaciones: el tablero. Las columnas se desplazan de lado y cada una
+ * lleva el color que eligió el área en una franja; el texto no depende de él.
+ */
+.neg-tablero {
+  /* Contiene los textos solo para lectores de pantalla (posición absoluta). */
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(272px, 304px);
+  grid-auto-flow: column;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding-bottom: 8px;
+}
+
+.neg-columna {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: max(420px, calc(100dvh - 236px));
+  scroll-snap-align: start;
+  border: 1px solid rgb(var(--c-line));
+  border-radius: 16px;
+  background: rgb(var(--c-surface-2) / 0.6);
+  overflow: hidden;
+  transition: border-color 150ms, background-color 150ms;
+}
+
+.neg-columna::before {
+  content: '';
+  flex: none;
+  height: 4px;
+  background: var(--etapa);
+}
+
+.neg-columna[data-destino='true'] {
+  border-color: rgb(var(--c-focus));
+  background: rgb(var(--c-focus) / 0.07);
+}
+
+.neg-tarjeta {
+  position: relative;
+  cursor: grab;
+  transition: border-color 150ms, box-shadow 150ms, opacity 150ms;
+}
+
+.neg-tarjeta:active { cursor: grabbing; }
+.neg-tarjeta[data-arrastrando='true'] { opacity: 0.45; }
+
+.neg-punto {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--etapa);
+  box-shadow: inset 0 0 0 1px rgb(var(--c-fg) / 0.15);
+}
+
+@media (max-width: 639px) {
+  .neg-tablero { grid-auto-columns: 86%; }
+  .neg-columna { height: max(420px, calc(100dvh - 210px)); }
+}

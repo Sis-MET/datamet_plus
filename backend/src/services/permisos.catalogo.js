@@ -49,6 +49,15 @@ const PERMISOS = Object.freeze([
     modulo: 'Comercial',
     inicial: [{ area: 'comercial', cargo: 'jefe de area' }, { area: 'administracion', cargo: null }],
   },
+  // Embudos de Negociaciones (migración 044): cada área ajusta sus etapas.
+  {
+    clave: 'negociaciones.configurar',
+    nombre: 'Configurar los embudos de Negociaciones',
+    corto: 'Negociaciones · configurar',
+    descripcion: 'Negociaciones › Embudos y etapas: crear, renombrar, ordenar y desactivar embudos y etapas, y elegir qué datos piden.',
+    modulo: 'Negociaciones',
+    inicial: [JEFES_DE_AREA],
+  },
 ]);
 
 const CLAVES = Object.freeze(PERMISOS.map(permiso => permiso.clave));

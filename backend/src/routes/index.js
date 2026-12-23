@@ -13,6 +13,7 @@ const systemRoutes = require('./system.routes');
 const rimRoutes = require('./rim.routes');
 const soporteRoutes = require('./soporte.routes');
 const comercialRoutes = require('./comercial.routes');
+const negociacionesRoutes = require('./negociaciones.routes');
 
 // Define rutas base (prefijos)
 router.use('/health', healthRoutes);
@@ -27,6 +28,7 @@ router.use('/sistema', systemRoutes);
 router.use('/rim', rimRoutes);
 router.use('/soporte', soporteRoutes);
 router.use('/comercial', comercialRoutes);
+router.use('/negociaciones', negociacionesRoutes);
 
 module.exports = router;
 

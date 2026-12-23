@@ -37,7 +37,7 @@ describe('acceso a los apartados por área', () => {
     expect(ids).not.toContain('changes');
     expect(menu.filter(view => view.locked).map(view => view.id)).toEqual(['calibration', 'ivmet']);
     expect(getNavigation(sistemas).some(view => view.locked)).toBe(false);
-    expect(getNavigation(soporte).filter(view => view.locked).map(view => view.id)).toEqual(['calibration', 'comercial', 'ivmet']);
+    expect(getNavigation(soporte).filter(view => view.locked).map(view => view.id)).toEqual(['calibration', 'negociaciones', 'comercial', 'ivmet']);
   });
 
   it('Comercial lo usa su área; Administración y Gerencia solo lo consultan', () => {
@@ -52,6 +52,16 @@ describe('acceso a los apartados por área', () => {
     expect(canUseView('comercial', calibracion)).toBe(false);
     const secciones = getNavigation(administracion).find(view => view.id === 'comercial').sections.map(section => section.id);
     expect(secciones).toEqual(['facturas', 'cobranza', 'pagos', 'reportes', 'comisiones', 'bitrix']);
+  });
+
+  it('configurar embudos pide su permiso, que no abre Negociaciones a otra área', () => {
+    const conPermiso = (user) => ({ ...user, permisos: ['negociaciones.configurar'] });
+    const secciones = (user) => getNavigation(user).find(view => view.id === 'negociaciones').sections.map(section => section.id);
+    expect(secciones(comercial)).toEqual(['tablero']);
+    expect(secciones(conPermiso(comercial))).toEqual(['tablero', 'embudos']);
+    expect(secciones(sistemas)).toEqual(['tablero', 'embudos']);
+    expect(accesoPorPermiso('negociaciones', conPermiso(soporte))).toBe(false);
+    expect(canUseView('negociaciones', conPermiso(soporte))).toBe(false);
   });
 
   it('los apartados de área se abren siempre; los de Sistemas solo para Sistemas', () => {
@@ -87,7 +97,7 @@ describe('acceso a los apartados por área', () => {
   });
 
   it('un apartado con candado no despliega secciones', () => {
-    expect(getNavigation(comercial).filter(view => view.sections.length).map(view => view.id)).toEqual(['rim', 'soporte', 'comercial']);
+    expect(getNavigation(comercial).filter(view => view.sections.length).map(view => view.id)).toEqual(['rim', 'soporte', 'negociaciones', 'comercial']);
   });
 
   it('Comercial solo consulta Soporte técnico: informes emitidos y próximos servicios', () => {

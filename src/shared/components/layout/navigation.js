@@ -1,4 +1,4 @@
-import { CalendarRange, ClipboardCheck, Gauge, History, KeyRound, MapPinned, Receipt, ServerCrash, ShieldCheck, Wrench } from 'lucide-react';
+import { CalendarRange, ClipboardCheck, Columns3, Gauge, History, KeyRound, MapPinned, Receipt, ServerCrash, ShieldCheck, Wrench } from 'lucide-react';
 
 const normalizeArea = (value) => String(value || '')
   .normalize('NFD')
@@ -143,6 +143,22 @@ export const APP_VIEWS = {
       etiquetas: { informes: 'Informes emitidos' },
     },
     badgeSection: 'proximos',
+  },
+  // El CRM propio: los embudos y las etapas los define cada área en pantalla.
+  // Al salir de pruebas entran también Calibración y Soporte técnico.
+  negociaciones: {
+    id: 'negociaciones',
+    label: 'Negociaciones',
+    title: 'Negociaciones',
+    description: 'Embudos, etapas y seguimiento de cada negociación',
+    icon: Columns3,
+    inNav: true,
+    area: { id: 'comercial', nombre: 'Comercial' },
+    sections: [
+      { id: 'tablero', label: 'Tablero' },
+      // Con `visible` y no con `permiso`: el permiso no abre el apartado a otra área.
+      { id: 'embudos', label: 'Embudos y etapas', visible: user => tienePermiso(user, 'negociaciones.configurar') },
+    ],
   },
   comercial: {
     id: 'comercial',

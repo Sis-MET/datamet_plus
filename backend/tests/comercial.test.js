@@ -176,7 +176,7 @@ test('acceso: en pruebas solo entra Sistemas; abierto, Comercial registra y Admi
     assert.equal(nivelDeArea('comercial', { area, acceso_cron: '2' }), null, area);
   }
   assert.equal(nivelDeArea('comercial', { area: 'Administración', acceso_cron: '3' }), 'area');
-  assert.deepEqual(modulosEnPruebas(), ['comercial']);
+  assert.deepEqual(modulosEnPruebas(), ['comercial', 'negociaciones']);
   assert.match(mensajeSinAcceso('comercial'), /en pruebas: por ahora solo lo usa Sistemas/);
 
   MODULOS.comercial.enPruebas = false;
@@ -185,7 +185,7 @@ test('acceso: en pruebas solo entra Sistemas; abierto, Comercial registra y Admi
   assert.equal(nivelDeArea('comercial', { area: 'Gerencia' }), 'consulta');
   assert.equal(nivelDeArea('comercial', { area: 'Soporte Técnico' }), null);
   assert.equal(nivelDeArea('comercial', { area: 'Calibración', acceso_cron: '3' }), 'area');
-  assert.deepEqual(modulosEnPruebas(), []);
+  assert.deepEqual(modulosEnPruebas(), ['negociaciones']);
   assert.match(mensajeSinAcceso('comercial'), /área de Comercial/);
 });
 
