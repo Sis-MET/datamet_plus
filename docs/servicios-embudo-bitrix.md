@@ -592,50 +592,55 @@ Para hacerlo solo habría que crear esa plantilla con el diseñador de flujos de
 - **Con DataMET+** (las integraciones están en pausa): que adjunte los certificados e informes al seguimiento y lo pase a «Documentos emitidos», y que la recalibración salga de la fecha de vencimiento real del certificado.
 - **Fuera de Servicios, a decidir con Administración:** mover a «Facturas en Vencidas» las facturas que pasan su fecha de vencimiento y avisar. Afecta también a las facturas de Ventas.
 
-## Integración del cronograma de las áreas con Bitrix24 (propuesta del 18/12/2026, no programada)
+## Integración de los cronogramas de las áreas con Bitrix24 (propuesta corregida el 21/12/2026, no programada)
 
-**Pedido de la persona:** integrar el cronograma de Bitrix24 con el cronograma interno de cada área.
+**Pedido de la persona (21/12/2026):**
 
-**Lo que hay hoy (leído el 18/12/2026):**
+1. Soporte técnico y Calibración llenan sus salidas de servicio en su propio cronograma interno, y la salida se refleja en el cronograma general.
+2. Cuando Comercial llena una fecha de servicio en Bitrix24, se le avisa si Calibración, Soporte técnico o ambos ya tienen servicios ese día.
 
-- **Cronograma interno:** es el Cronograma de DataMET+, la tabla `DATA_CRONOGRAMA`.
-  - Una fila por persona o vehículo y por día, con tipo de tarea, referencia, cliente, planta, estado y horas. Las tareas de varias personas comparten `grupo_id`.
-  - Lo editan los jefes de área y los administradores (`jefeAreaOrAdmin`), con vista de grilla y Gantt filtrable por área.
-  - Desde el 22/04/2026 tiene 1.246 tareas activas: entre 150 y 226 por mes desde julio.
-  - Por área: Soporte técnico 540, Calibración 477, Comercial 149, Administración 48 y Gerencia 32.
-- **Calidad de esos datos:**
-  - El tipo de tarea es texto libre: casi todo es «SERVICIO», a veces con el código escrito dentro.
-  - Solo 102 tareas (8 %) tienen la referencia (SECA, OTST o cotización), y en formatos distintos.
-  - Casi ninguna se marca como hecha: hay 1.187 «Pendiente» y 45 «Completado».
-  - Estos datos se leyeron por error de la base de producción, ver la nota al final de esta sección.
-- **«Cronograma» de Bitrix24:**
-  - No es un calendario. El calendario de la empresa tiene un solo evento (18/12/2026).
-  - Es el campo de negociación «Fecha ejecución (Cronog)» (`UF_CRM_1727888670299`). En 2026 tiene fecha en 657 negociaciones: Calibración 348, Soporte 242, Ejecución de CAL 36 y Ejecución de ST 31.
-  - Solo 2 tienen fecha futura: se llena a mano, después del servicio, copiando del cronograma interno.
-  - El número de OT (`UF_CRM_1751489947098`) también se escribe a mano y en formatos libres, por ejemplo «OTST-0103-S03-1-26 MONOPOL SCZ MCR 1BLZ PISO».
-- **Conexión que ya existe:** DataMET+ ya lee las negociaciones de Bitrix24 por webhook, con su relación de usuarios Bitrix24 ↔ DataMET+ (módulo Comercial, `comercial.bitrix.js`), y escribe la facturación con confirmación de Comercial.
+Reemplaza la propuesta del 18/12/2026, que partía del cronograma general como si fuera el de las áreas.
+
+**Lo que hay hoy:**
+
+- **Cronograma general (`DATA_CRONOGRAMA`):**
+  - Una fila por persona o vehículo y por día. Las filas de una misma ficha comparten `grupo_id`. Ya se puede filtrar por área y también guarda permisos y vacaciones.
+  - Desde el 22/04/2026: Soporte técnico 540 tareas y Calibración 477, cerca de 3 por día hábil en cada área.
+  - Solo el 8 % tiene referencia (SECA, OTST o cotización) y casi ninguna se marca como «Completado».
+- **Calibración › Cronograma:** plan de los equipos y patrones propios, verificaciones y actividades. No tiene clientes ni salidas.
+- **Soporte técnico › Próximos servicios:** pronóstico por equipo, a partir de la fecha que sugiere el técnico. No es una agenda de salidas.
+- **Bitrix24:** «Fecha programada» del seguimiento (`UF_CRM_7_FECHA_PROGRAMADA`) y «Fecha ejecución (Cronog)» de la negociación (`UF_CRM_1727888670299`), que se llena a mano y casi siempre después del servicio.
 
 **Propuesta:**
 
-1. **Un solo lugar para programar.** Las áreas siguen programando en el Cronograma de DataMET+, que tiene técnicos, vehículos, vacaciones y vista Gantt. Bitrix24 solo refleja lo que se programó; nadie escribe la fecha dos veces.
-2. **Bandeja «Por programar» en el Cronograma (solo lectura de Bitrix24).**
-   - DataMET+ lee los seguimientos del servicio que están en «Servicio creado» y los muestra, por área, con cliente, planta, servicio y enlace a la negociación.
-   - El jefe los arrastra a técnicos y días. La tarea queda enlazada al seguimiento por su id (columna nueva), no por un código escrito a mano.
-3. **De DataMET+ a Bitrix24, con confirmación del jefe.**
-   - Al programar, el seguimiento recibe la fecha programada, el técnico responsable, los técnicos de apoyo, el lugar y el número de OT, y pasa a «Orden de trabajo emitida». Eso dispara las reglas que ya existen: la tarea al técnico y el aviso al comercial.
-   - Al reprogramar se actualiza la fecha. Al marcar la tarea como hecha, el seguimiento recibe la fecha de ejecución y pasa a «Servicio completado».
-4. **Después:** al emitir el certificado o el informe en DataMET+, adjuntarlo y pasar el seguimiento a «Documentos emitidos» (ver «Integración con DataMET+»).
+1. **Un solo registro, no dos cronogramas que se copian.**
+   - La salida se guarda una vez. El cronograma del área y el general son dos vistas del mismo dato: `DATA_CRONOGRAMA`, más una tabla de cabecera de la salida.
+   - La cabecera guarda área, cliente, planta, servicio, OT, técnicos, vehículo, desde y hasta, estado y el id de Bitrix24.
+   - Copiar entre dos tablas haría que se contradigan cuando alguien edite una de las dos.
+2. **Pestaña «Salidas» en cada módulo.**
+   - Calibración: junto a su plan interno, que no cambia ni pasa al general.
+   - Soporte técnico: junto a «Próximos servicios». Un próximo servicio es un pronóstico: pasa al general solo cuando se convierte en salida.
+3. **El aviso mide disponibilidad, no si «hay algo».**
+   - Con cerca de 3 tareas por día hábil en cada área, avisar que «ya hay un servicio» saltaría casi siempre y se dejaría de leer.
+   - Resultado por área: Libre, Con cupo («2 de 4 técnicos ocupados») o Lleno. Los permisos y las vacaciones cuentan como ocupado.
+   - Qué personas cuentan y desde cuándo es «Lleno» se configura por área en una pantalla.
+4. **La fecha de Comercial es una propuesta; la confirma el área.**
+   - Comercial llena «Fecha solicitada». DataMET+ responde en la ficha con la disponibilidad y avisa al responsable.
+   - La solicitud aparece en la bandeja «Por programar» del área. Al confirmar se crea la salida y se escribe «Fecha programada» en el seguimiento.
+   - El aviso no bloquea.
+5. **Ver antes de elegir.** DataMET+ publica las salidas en un calendario de Bitrix24 por área, solo como reflejo.
 
 **Condiciones técnicas:**
 
-- **DataMET+ consulta a Bitrix24, no al revés.** DataMET+ está en la red interna (192.168.1.5), así que Bitrix24 no puede llamarlo: DataMET+ consulta cada pocos minutos, como ya hace la sincronización de Comercial.
-- **Webhook en el plan actual:** hay que comprobar que el webhook siga funcionando con el plan Professional, que no es Vibe+.
-- **Permisos del usuario del webhook:** tiene que poder leer y editar «Seguimiento del servicio». Hoy solo los administradores lo ven.
-- **Técnicos:** se usa la relación de usuarios que ya tiene el módulo Comercial. Un técnico sin usuario en Bitrix24 no se puede poner como responsable.
-- **Aviso de atraso:** si se reprograma la fecha después de entrar en «Orden de trabajo emitida», el aviso ya agendado no cambia de fecha. Hay que revisarlo al programar.
-- **«Completado»:** hoy casi nadie lo marca en el cronograma. Para que el paso funcione, el técnico o el jefe tienen que marcarlo, o hay que tomar el registro de ServiceMET como prueba de que el servicio se hizo.
+- **Plan de Bitrix24 (por comprobar, decide el punto 2):** según la ayuda oficial, los webhooks y las aplicaciones locales necesitan un plan «Vibe+». El acceso que ya existía «may continue during the transition period», hasta una fecha que depende de la suscripción ([acceso a REST](https://apidocs.bitrix24.com/first-steps/access-to-rest-api.html), leído el 21/12/2026). El plan vigente es Professional, sin Vibe+.
+  - Señal rápida: la última sincronización correcta en DataMET+ › Comercial › Negociaciones Bitrix24.
+- **El aviso no es instantáneo.** DataMET+ está en la red interna y Bitrix24 no puede llamarlo: DataMET+ consulta cada pocos minutos.
+- **Permisos del webhook:** `crm` para la ficha, `calendar` para los calendarios y el de notificaciones para avisar. Su usuario tiene que poder leer y editar «Seguimiento del servicio».
+- **Campo «Reservar recurso» de Bitrix24:** descartado por ahora. La documentación de la API permite listar reservas, no crearlas, así que DataMET+ no podría cargar ahí lo ocupado.
 
-**Nota (18/12/2026):** `backend/.env` apunta hoy a la base de producción DataMET, no a DataMET_prueba. Los datos del cronograma de esta sección salieron de producción, solo con lecturas. Antes de arrancar el backend local o un script hay que revisar `DB_DATABASE`.
+**Orden sugerido:** (1) «Salidas» en los dos módulos con el general como reflejo, que no depende de Bitrix24; (2) comprobar la conexión; (3) calendario por área en Bitrix24; (4) fecha solicitada, disponibilidad y confirmación.
+
+**Nota:** el 18/12/2026 `backend/.env` apuntaba a la base de producción DataMET. Los datos del cronograma de esta sección salieron de ahí, solo con lecturas. El 21/12/2026 el usuario de `.env` no pudo entrar a DataMET_prueba: hay que resolverlo antes de programar.
 
 ## Falta decidir
 
