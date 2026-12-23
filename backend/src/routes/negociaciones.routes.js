@@ -25,6 +25,16 @@ router.post('/carga', CONFIGURAR, controller.cargar);
 router.get('/copia', CONFIGURAR, controller.estadoCopia);
 router.post('/copia', CONFIGURAR, controller.copiar);
 
+// Alertas: la bandeja de cada persona y las reglas que las crean.
+router.get('/alertas', controller.bandeja);
+router.post('/alertas/vistas', controller.marcarVistas);
+router.get('/alertas/reglas', CONFIGURAR, controller.reglas);
+router.post('/alertas/reglas', CONFIGURAR, controller.crearRegla);
+router.post('/alertas/reglas/simulacion', CONFIGURAR, controller.simularRegla);
+router.put('/alertas/reglas/:id', CONFIGURAR, controller.editarRegla);
+router.post('/alertas/:id/vista', controller.marcarVista);
+router.post('/alertas/:id/resolucion', controller.resolverAlerta);
+
 router.post('/', controller.crear);
 router.get('/:id', controller.getNegociacion);
 router.get('/:id/bitrix', controller.detalleBitrix);

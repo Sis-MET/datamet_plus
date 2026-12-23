@@ -1,5 +1,6 @@
 /** Validación de Negociaciones: filtros del tablero, ficha, movimientos y embudos. */
 const { z } = require('zod');
+const { EVENTOS } = require('./alertas.domain');
 const { CAMPOS_PEDIBLES, MODOS, MONEDAS, RESULTADOS, httpError } = require('./negociaciones.domain');
 
 const MAX_MONTO = 999999999999.99;
@@ -70,6 +71,24 @@ const embudo = {
 
 const version = z.coerce.number({ error: 'Falta la versión de la ficha.' }).int().min(1);
 
+const destinatario = z.discriminatedUnion('tipo', [
+  z.object({ tipo: z.literal('RESPONSABLE') }),
+  z.object({ tipo: z.literal('PERSONA'), usuarioId: id('Elige la persona.') }),
+  z.object({ tipo: z.literal('GRUPO'), area: opcionalTexto(60), cargo: opcionalTexto(60) })
+    .refine(grupo => grupo.area || grupo.cargo, 'Elige el área o el cargo del grupo.'),
+], { error: 'Destinatario inválido.' });
+
+const reglaAlerta = z.object({
+  nombre: textoRequerido(120, 'La regla necesita un nombre.', 3),
+  evento: z.enum(Object.keys(EVENTOS), { error: 'Elige cuándo avisa.' }),
+  embudoId: opcional(id()).optional().default(null),
+  etapaId: opcional(id()).optional().default(null),
+  dias: opcional(z.coerce.number({ error: 'Días: número inválido.' }).int('Días: número entero.').min(0, 'Días: entre 0 y 90.').max(90, 'Días: entre 0 y 90.')).optional().default(null),
+  destinatarios: z.array(destinatario).min(1, 'Elige a quién avisa.').max(20, 'Una regla admite hasta 20 destinatarios.'),
+  clase: z.enum(['HACER', 'SABER'], { error: 'Elige si es para hacer o para saber.' }),
+  activo: booleano,
+});
+
 const filtros = {
   q: filtro(z.string().trim().max(80)),
   responsable: filtro(id('Responsable inválido.')),
@@ -88,6 +107,8 @@ const schemas = {
   crearEmbudo: z.object(embudo),
   editarEmbudo: z.object({ ...embudo, version }),
   copia: z.object({ completa: booleano.optional().default(false) }),
+  reglaAlerta,
+  editarReglaAlerta: reglaAlerta.extend({ version }),
   ordenEmbudos: z.object({ ids: z.array(id()).min(1).max(200) }),
 };
 

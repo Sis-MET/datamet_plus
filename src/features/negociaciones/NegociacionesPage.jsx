@@ -5,11 +5,12 @@ import { ErrorCarga } from '../comercial/components/comunes';
 import { useResource } from '../system/hooks/useResource';
 import { negociacionesApi } from './api/negociaciones';
 import { EmbudosPanel } from './components/EmbudosPanel';
+import { ReglasPanel } from './components/ReglasPanel';
 import { TableroPanel } from './components/TableroPanel';
 import '../calibration/calibration.css';
 import './negociaciones.css';
 
-const PESTANAS = ['tablero', 'embudos'];
+const PESTANAS = ['tablero', 'embudos', 'alertas'];
 
 /**
  * Negociaciones: el CRM propio de DataMET+ (migración 044). El tablero muestra
@@ -33,11 +34,12 @@ export function NegociacionesPage({ currentUser }) {
         )}
         {error && <ErrorCarga titulo="No se pudieron cargar los embudos." error={error} onRetry={reload} />}
         {pestana === 'tablero' && catalogo && (
-          // «detenidas» en la dirección abre el tablero ya filtrado.
+          // «detenidas» en la dirección (así llega la alerta) abre el tablero ya filtrado.
           <TableroPanel key={detalle[1] === 'detenidas' ? `detenidas-${detalle[0]}` : 'tablero'} catalogo={catalogo} embudoId={Number(detalle[0]) || null}
             fichaId={Number(detalle[1]) || null} soloDetenidas={detalle[1] === 'detenidas'} irADetalle={irADetalle} />
         )}
         {pestana === 'embudos' && catalogo && <EmbudosPanel camposPedibles={catalogo.camposPedibles} onCambio={reload} />}
+        {pestana === 'alertas' && catalogo && <ReglasPanel catalogo={catalogo} />}
       </main>
     </div>
   );

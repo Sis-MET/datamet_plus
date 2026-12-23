@@ -22,6 +22,14 @@ export const negociacionesApi = {
   estadoCopia: () => unwrap(api.get('/negociaciones/copia')),
   copiar: (completa = false) => unwrap(api.post('/negociaciones/copia', { completa })),
 
+  alertas: () => unwrap(api.get('/negociaciones/alertas')),
+  marcarVistas: () => unwrap(api.post('/negociaciones/alertas/vistas', {})),
+  marcarVista: (id) => unwrap(api.post(`/negociaciones/alertas/${id}/vista`, {})),
+  resolverAlerta: (id) => unwrap(api.post(`/negociaciones/alertas/${id}/resolucion`, {})),
+  reglas: () => unwrap(api.get('/negociaciones/alertas/reglas')),
+  guardarRegla: (id, body) => unwrap(id ? api.put(`/negociaciones/alertas/reglas/${id}`, body) : api.post('/negociaciones/alertas/reglas', body)),
+  simularRegla: (body) => unwrap(api.post('/negociaciones/alertas/reglas/simulacion', body)),
+
   estadoCarga: () => unwrap(api.get('/negociaciones/carga')),
   cargar: () => unwrap(api.post('/negociaciones/carga', {}, { timeout: 120000 })),
 

@@ -123,19 +123,19 @@ const cargarFichas = async (newRequest, filas, { columna, nombre }, actor) => {
   );
   const actualizadas = await run(
     `UPDATE n SET embudo_id = e.embudo_id, etapa_id = e.id, ${COMPARADAS.map(c => `${c} = ${deTemporal(c)}`).join(', ')},
-       etapa_desde = CASE WHEN n.etapa_id <> e.id OR t.exacta = 1 THEN t.desde ELSE n.etapa_desde END,
+       etapa_desde = CASE WHEN n.etapa_id <> e.id OR t.exacta = 1 THEN t.desde ELSE n.etapa_desde END, etapa_desde_exacta = t.exacta,
        cerrada_en = CASE WHEN e.resultado = 'ABIERTA' THEN NULL WHEN t.exacta = 1 THEN t.cerrada_en ELSE ISNULL(n.cerrada_en, t.cerrada_en) END,
        version = n.version + 1, actualizado_por = @usuario, actualizado_en = SYSUTCDATETIME()
      OUTPUT INSERTED.id
      ${ORIGEN} JOIN dbo.CRM_NEGOCIACIONES n ON n.${columna} = t.numero
-     WHERE n.editada = 0 AND (n.etapa_id <> e.id OR EXISTS (
+     WHERE n.editada = 0 AND (n.etapa_id <> e.id OR n.etapa_desde_exacta <> t.exacta OR EXISTS (
        SELECT ${COMPARADAS.map(deTemporal).join(', ')} EXCEPT SELECT ${COMPARADAS.map(c => `n.${c}`).join(', ')}))`,
     usuario, newRequest(),
   );
   const nuevas = await run(
-    `INSERT INTO dbo.CRM_NEGOCIACIONES (embudo_id, etapa_id, ${COMPARADAS.join(', ')}, incluye_venta, incluye_cal, incluye_st, etapa_desde, cerrada_en, ${columna}, creado_por, creado_en)
+    `INSERT INTO dbo.CRM_NEGOCIACIONES (embudo_id, etapa_id, ${COMPARADAS.join(', ')}, incluye_venta, incluye_cal, incluye_st, etapa_desde, etapa_desde_exacta, cerrada_en, ${columna}, creado_por, creado_en)
      OUTPUT INSERTED.id
-     SELECT e.embudo_id, e.id, ${COMPARADAS.map(deTemporal).join(', ')}, t.incluye_venta, t.incluye_cal, t.incluye_st, t.desde,
+     SELECT e.embudo_id, e.id, ${COMPARADAS.map(deTemporal).join(', ')}, t.incluye_venta, t.incluye_cal, t.incluye_st, t.desde, t.exacta,
        CASE WHEN e.resultado = 'ABIERTA' THEN NULL ELSE t.cerrada_en END, t.numero, @usuario, t.creada_en
      ${ORIGEN} WHERE NOT EXISTS (SELECT 1 FROM dbo.CRM_NEGOCIACIONES n WHERE n.${columna} = t.numero)`, usuario, newRequest(),
   );

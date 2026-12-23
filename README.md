@@ -17,7 +17,7 @@ Aplicación interna de Métrica Ltda. que reúne el apartado RIM (registros, num
 - **Calibración:** plan anual de calibraciones, verificaciones internas y actividades del área, con alertas en el cronograma y por correo.
 - **Soporte técnico:** informes de los 8 servicios del área a partir de lo que sube ServiceMET, con el diseño de las plantillas Excel, fotografías, edición con historial, emisión y PDF; y los próximos servicios que sugieren los técnicos, con línea de tiempo, seguimiento y avisos por correo.
 - **Comercial:** facturas con sus líneas por categoría, pagos aplicados a una o varias facturas y cuentas por cobrar por días de mora, con historial y sin borrar nada; carga inicial desde el Excel de facturación.
-- **Negociaciones (en pruebas):** el CRM propio, con embudos y etapas que cada área configura en pantalla, tablero, ficha con historial y copia completa de Bitrix24.
+- **Negociaciones (en pruebas):** el CRM propio, con embudos y etapas que cada área configura en pantalla, tablero, ficha con historial, copia completa de Bitrix24 y alertas con reglas propias.
 - **Control de cambios y registro de fallas:** historial de los cambios del sistema con su validación y aprobación, y registro de las fallas con sus acciones (NB/ISO/IEC 17025, 7.11).
 - **Gestión de permisos:** Sistemas y el jefe de Sistemas conceden permisos con nombre (por ejemplo, ver los tiempos de servicio) a una persona o a un grupo, sin tocar el código; cada cambio queda en un historial que no se modifica ni se borra (7.11.3 a, 8.4).
 
@@ -656,6 +656,13 @@ Sistemas. No escribe nada en Bitrix24.
   completa usa la de Comercial (`COM_BITRIX_*`, desde 2025).
 - **Todo lo de Bitrix24**, en cada ficha: sus campos de allá, contactos,
   actividades, comentarios, cambios de etapa y facturas del CRM.
+- **Alertas** (migración 046): la campana de la barra superior. Las reglas se
+  configuran en pantalla: qué avisa (una negociación nueva, asignada, que llega
+  a una etapa, detenida o con su fecha cerca), a quién (el responsable, una
+  persona, un área o su jefe) y si queda *por hacer* o es solo *para saber*.
+  «Probar» cuenta cuántas habría dado sin enviar ninguna. Las detenidas de una
+  persona van en una sola alerta. A nadie se le avisa lo que hizo él mismo, ni
+  lo que carga Bitrix24.
 
 La copia automática está apagada: `BITRIX_COPIA_ENABLED=true` la enciende cada
 `BITRIX_COPIA_HORAS` (6) y pone al día las fichas que nadie tocó aquí.
@@ -665,8 +672,8 @@ desactivan. `CRM_MOVIMIENTOS` guarda cada paso de cada ficha y
 `CRM_CONFIG_HISTORIAL`, cada cambio de los embudos; la base rechaza modificar o
 borrar sus filas. Si dos personas guardan a la vez, la segunda recibe un aviso.
 
-Migraciones 044 (embudos y fichas) y 045 (copia completa). Reglas sin base de
-datos en `negociaciones.domain.js`.
+Migraciones 044 (embudos y fichas), 045 (copia completa) y 046 (alertas). Reglas
+sin base de datos en `negociaciones.domain.js` y `alertas.domain.js`.
 
 ## Comercial
 

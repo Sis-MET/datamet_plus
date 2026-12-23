@@ -158,6 +158,7 @@ export const APP_VIEWS = {
       { id: 'tablero', label: 'Tablero' },
       // Con `visible` y no con `permiso`: el permiso no abre el apartado a otra área.
       { id: 'embudos', label: 'Embudos y etapas', visible: user => tienePermiso(user, 'negociaciones.configurar') },
+      { id: 'alertas', label: 'Reglas de alertas', visible: user => tienePermiso(user, 'negociaciones.configurar') },
     ],
   },
   comercial: {

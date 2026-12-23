@@ -58,8 +58,8 @@ describe('acceso a los apartados por área', () => {
     const conPermiso = (user) => ({ ...user, permisos: ['negociaciones.configurar'] });
     const secciones = (user) => getNavigation(user).find(view => view.id === 'negociaciones').sections.map(section => section.id);
     expect(secciones(comercial)).toEqual(['tablero']);
-    expect(secciones(conPermiso(comercial))).toEqual(['tablero', 'embudos']);
-    expect(secciones(sistemas)).toEqual(['tablero', 'embudos']);
+    expect(secciones(conPermiso(comercial))).toEqual(['tablero', 'embudos', 'alertas']);
+    expect(secciones(sistemas)).toEqual(['tablero', 'embudos', 'alertas']);
     expect(accesoPorPermiso('negociaciones', conPermiso(soporte))).toBe(false);
     expect(canUseView('negociaciones', conPermiso(soporte))).toBe(false);
   });

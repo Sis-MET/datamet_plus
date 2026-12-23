@@ -102,7 +102,7 @@ test('en pruebas solo entra Sistemas, y las rutas exigen sesión', async (t) => 
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
-  for (const [method, ruta] of [['GET', '/catalogo'], ['GET', '/tablero'], ['GET', '/clientes?q=ab'], ['POST', ''], ['PUT', '/embudos/1'], ['POST', '/carga'], ['POST', '/copia'], ['GET', '/1/bitrix'], ['GET', '/1']]) {
+  for (const [method, ruta] of [['GET', '/catalogo'], ['GET', '/tablero'], ['GET', '/clientes?q=ab'], ['POST', ''], ['PUT', '/embudos/1'], ['POST', '/carga'], ['POST', '/copia'], ['GET', '/alertas'], ['GET', '/1/bitrix'], ['GET', '/1']]) {
     const res = await fetch(`http://127.0.0.1:${server.address().port}/api/negociaciones${ruta}`, { method });
     assert.equal(res.status, 401, `${method} ${ruta}`);
   }

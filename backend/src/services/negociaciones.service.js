@@ -5,6 +5,7 @@
  * obligatorio en la etapa de destino. Nada se borra: se anula con motivo, y
  * cada paso queda en CRM_MOVIMIENTOS.
  */
+const alertas = require('./alertas.service');
 const {
   CAMPOS_FICHA, CAMPOS_PEDIBLES, cambiosFicha, diasEnEtapa, estaDetenida, faltantes, httpError,
 } = require('./negociaciones.domain');
@@ -19,7 +20,7 @@ const COLUMNAS = `
   n.incluye_venta, n.incluye_cal, n.incluye_st, n.monto, n.moneda, n.cotizacion, n.orden_compra,
   CONVERT(varchar(10), n.fecha_prevista, 23) AS fecha_prevista, n.descripcion, n.responsable_id,
   ISNULL(NULLIF(LTRIM(RTRIM(CONCAT(u.nombre1, ' ', u.apellido1))), ''), n.responsable_nombre) AS responsable_nombre,
-  n.etapa_desde, n.cerrada_en, n.motivo_perdida, n.anulada_en, n.anulada_motivo, n.bitrix_id, n.bitrix_prospecto_id, n.editada, n.version,
+  n.etapa_desde, n.cerrada_en, n.motivo_perdida, n.anulada_en, n.anulada_motivo, n.bitrix_id, n.bitrix_prospecto_id, n.etapa_desde_exacta, n.editada, n.version,
   n.creado_por, n.creado_en, n.actualizado_por, n.actualizado_en, c.cliente_nombre`;
 
 // DATA_CLIENTES no garantiza un código único: un duplicado no debe repetir la ficha.
@@ -94,6 +95,8 @@ const mapFicha = (row, etapa) => ({
   anuladaMotivo: row.anulada_motivo || null,
   bitrixId: row.bitrix_id ?? null,
   bitrixProspectoId: row.bitrix_prospecto_id ?? null,
+  // Sin la copia completa, los días salen de su última modificación en Bitrix24.
+  diasAproximados: !row.etapa_desde_exacta,
   version: row.version,
   creadoPor: row.creado_por,
   creadoEn: iso(row.creado_en),
@@ -318,6 +321,7 @@ const crear = async (datos, user) => {
     await registrarMovimiento(newRequest(), { negociacionId: nuevo, tipo: 'CREACION', detalle: `Creada en «${etapa.nombre}».`, etapaDespues: etapa.id, actor });
     return nuevo;
   });
+  alertas.avisar();
   return getNegociacion(id);
 };
 
@@ -352,6 +356,7 @@ const editar = async (id, { version, ...datos }, user) => {
     );
     await registrarMovimiento(newRequest(), { negociacionId: id, tipo: 'EDICION', ...cambios, actor });
   });
+  alertas.avisar();
   return getNegociacion(id);
 };
 
@@ -370,7 +375,7 @@ const mover = async (id, { version, etapaId, motivoPerdida, nota }, user) => {
 
     const actor = await actorDe(user, newRequest());
     await run(
-      `UPDATE dbo.CRM_NEGOCIACIONES SET embudo_id = @embudoId, etapa_id = @etapaId, etapa_desde = SYSUTCDATETIME(),
+      `UPDATE dbo.CRM_NEGOCIACIONES SET embudo_id = @embudoId, etapa_id = @etapaId, etapa_desde = SYSUTCDATETIME(), etapa_desde_exacta = 1,
          cerrada_en = CASE WHEN @abierta = 1 THEN NULL ELSE SYSUTCDATETIME() END, motivo_perdida = @motivo,
          editada = 1, version = version + 1, actualizado_por = @usuario, actualizado_en = SYSUTCDATETIME()
        WHERE id = @id`,
@@ -390,6 +395,7 @@ const mover = async (id, { version, etapaId, motivoPerdida, nota }, user) => {
       etapaAntes: origen.id, etapaDespues: destino.id, actor,
     });
   });
+  alertas.avisar();
   return { ...(await getNegociacion(id)), avisos };
 };
 
@@ -412,6 +418,7 @@ const anular = async (id, { version, motivo }, user) => {
     );
     await registrarMovimiento(newRequest(), { negociacionId: id, tipo: 'ANULACION', detalle: `Anulada. Motivo: ${motivo}`, actor });
   });
+  alertas.avisar();
   return getNegociacion(id);
 };
 

@@ -5,7 +5,7 @@ import { cn } from '../../utils/cn';
 import { SIDEBAR_SHORTCUT_LABEL } from './shortcuts';
 import { ThemeToggle } from './ThemeToggle';
 
-export function Topbar({ view, section, isSidebarOpen, isDesktop, onToggleSidebar, className }) {
+export function Topbar({ view, section, isSidebarOpen, isDesktop, onToggleSidebar, className, acciones = null }) {
   const [scrolled, setScrolled] = useState(false);
 
   // El borde inferior solo aparece cuando hay contenido desplazándose debajo
@@ -90,6 +90,7 @@ export function Topbar({ view, section, isSidebarOpen, isDesktop, onToggleSideba
         )}
       </div>
 
+      {acciones}
       <ThemeToggle />
     </header>
   );

@@ -33,7 +33,7 @@ const startServer = async () => {
     startComercialBitrixScheduler();
     // 5. Equipos de DataMET en las cotizaciones de Bitrix24 (apagado por omisión)
     startComercialEquiposScheduler();
-    // 6. Copia completa de Bitrix24 para Negociaciones (apagada por omisión)
+    // 6. Alertas de Negociaciones y, si está encendida, la copia completa de Bitrix24
     startNegociacionesScheduler();
 
     // Manejo de cierres gráciles (Graceful Shutdown)

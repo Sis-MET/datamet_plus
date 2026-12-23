@@ -1,3 +1,4 @@
+const alertas = require('../services/alertas.service');
 const bitrix = require('../services/negociaciones.bitrix');
 const carga = require('../services/negociaciones.carga');
 const copia = require('../services/negociaciones.copia');
@@ -51,4 +52,13 @@ module.exports = {
   detalleBitrix: handle(req => bitrix.detalle(readId(req.params.id))),
   estadoCopia: handle(() => copia.estado()),
   copiar: handle(req => copia.copiarEnSegundoPlano({ por: String(req.user?.usuario || 'usuario'), completa: parse('copia', req.body).completa }), 202),
+
+  bandeja: handle(req => alertas.bandeja(req.user)),
+  marcarVistas: handle(req => alertas.marcarVista(req.user)),
+  marcarVista: handle(req => alertas.marcarVista(req.user, readId(req.params.id))),
+  resolverAlerta: handle(req => alertas.resolver(req.user, readId(req.params.id))),
+  reglas: handle(() => alertas.listarReglas()),
+  crearRegla: handle(req => alertas.guardarRegla(null, parse('reglaAlerta', req.body), req.user), 201),
+  editarRegla: handle(req => alertas.guardarRegla(readId(req.params.id), parse('editarReglaAlerta', req.body), req.user)),
+  simularRegla: handle(req => alertas.simular(parse('reglaAlerta', req.body))),
 };

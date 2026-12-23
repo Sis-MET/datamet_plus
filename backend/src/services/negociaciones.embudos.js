@@ -62,7 +62,7 @@ const trasladarFichas = async (newRequest, etapa, destino, actor) => {
     ], newRequest(),
   );
   await run(
-    `UPDATE dbo.CRM_NEGOCIACIONES SET etapa_id = @destino, etapa_desde = SYSUTCDATETIME(), editada = 1, version = version + 1,
+    `UPDATE dbo.CRM_NEGOCIACIONES SET etapa_id = @destino, etapa_desde = SYSUTCDATETIME(), etapa_desde_exacta = 1, editada = 1, version = version + 1,
        actualizado_por = @usuario, actualizado_en = SYSUTCDATETIME() WHERE etapa_id = @origen`,
     params(), newRequest(),
   );

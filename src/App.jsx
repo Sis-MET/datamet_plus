@@ -16,6 +16,7 @@ import { SESSION_INVALID_EVENT } from './shared/api/client';
 import { leerRuta, navegar, rutaActual, rutaDe, useRuta } from './shared/navigation/ruta';
 import { conTransicion } from './shared/utils/viewTransition';
 import { useCalibrationAlertCount } from './features/calibration/hooks/useCalibrationAlertCount';
+import { CampanaAlertas } from './features/negociaciones/components/CampanaAlertas';
 import { useSoporteAlertCount } from './features/soporte/hooks/useSoporteAlertCount';
 import { useFailureSummary } from './features/system/hooks/useFailureSummary';
 import { useMisPermisos } from './features/system/hooks/useMisPermisos';
@@ -164,6 +165,7 @@ function AppContent({ activeView, currentUser, handleLogout, renderView }) {
             isSidebarOpen={sidebar.isOpen}
             isDesktop={isDesktop}
             onToggleSidebar={sidebar.toggle}
+            acciones={<CampanaAlertas activa={canUseView('negociaciones', currentUser)} />}
           />
           <div className="vt-pagina flex flex-1 flex-col">
             <div className="flex-1">

@@ -1,7 +1,9 @@
 /**
- * Copia completa de Bitrix24 con su carga, cada BITRIX_COPIA_HORAS, solo si
- * BITRIX_COPIA_ENABLED es true. Sin sus migraciones espera en silencio.
+ * Tareas de Negociaciones: las alertas, cada minuto; y la copia completa de
+ * Bitrix24 con su carga, cada BITRIX_COPIA_HORAS, solo si BITRIX_COPIA_ENABLED
+ * es true. Sin sus migraciones esperan en silencio.
  */
+const alertas = require('./alertas.service');
 const carga = require('./negociaciones.carga');
 const copia = require('./negociaciones.copia');
 const { recordFailure } = require('./system.failures');
@@ -25,6 +27,7 @@ const repetir = (trabajo, cada, primera) => {
 
 const startNegociacionesScheduler = (env = process.env) => {
   if (timers.length) return;
+  repetir(tarea('Alertas', alertas.procesar), 60 * 1000, 20 * 1000);
   if (String(env.BITRIX_COPIA_ENABLED || '').trim().toLowerCase() !== 'true') return;
   const horas = Math.min(24, Math.max(1, Number(env.BITRIX_COPIA_HORAS) || 6));
   repetir(tarea('Copia completa de Bitrix24', async () => {
