@@ -10,6 +10,9 @@ const EVENTOS = Object.freeze({
   ASIGNADA: 'Te asignan una negociación',
   DETENIDA: 'Hay negociaciones detenidas',
   FECHA: 'Se acerca la fecha prevista',
+  REVISION: 'Una cotización espera revisión',
+  REVISADA: 'Un área respondió la revisión',
+  ACEPTADA: 'El cliente aceptó una cotización',
 });
 
 const normalizar = (valor) => normalizeArea(valor).replace(/\s+/g, ' ');
@@ -23,12 +26,16 @@ const leerDatos = (mov) => {
   }
 };
 
+const AREAS = Object.freeze({ CAL: 'calibracion', ST: 'soporte tecnico' });
+
 /** Eventos de un movimiento de CRM_MOVIMIENTOS. Lo que trae la carga de Bitrix24 no avisa. */
 const eventosDe = (mov) => {
   if (mov.nombre === 'Carga de Bitrix24') return [];
   if (mov.tipo === 'CREACION') return ['NUEVA', ...(mov.responsable_id ? ['ASIGNADA'] : [])];
   if (mov.tipo === 'ETAPA') return ['ETAPA'];
   if (mov.tipo === 'EDICION') return leerDatos(mov).responsableId ? ['ASIGNADA'] : [];
+  // Las cotizaciones dicen ellas mismas qué avisan.
+  if (mov.tipo === 'COTIZACION') return [leerDatos(mov).evento].filter(evento => evento in EVENTOS);
   return [];
 };
 
@@ -36,14 +43,19 @@ const eventosDe = (mov) => {
 const alcanza = (regla, { embudoId, etapaId }) => (!regla.embudoId || regla.embudoId === embudoId) && (!regla.etapaId || regla.etapaId === etapaId);
 
 /**
- * Personas activas a las que llega: el responsable, una persona o un grupo (área,
- * cargo o ambos).
+ * Personas activas a las que llega: el responsable, una persona, un grupo (área,
+ * cargo o ambos) o, en una cotización, el jefe del área que hace el servicio o
+ * quien la preparó.
  */
-const destinatariosDe = (regla, { responsableId }, personal) => {
+const destinatariosDe = (regla, { responsableId, areas = [], autorId = null }, personal) => {
   const ids = new Set();
   for (const destino of regla.destinatarios) {
     if (destino.tipo === 'RESPONSABLE' && responsableId) ids.add(responsableId);
     else if (destino.tipo === 'PERSONA') ids.add(destino.usuarioId);
+    else if (destino.tipo === 'AUTOR' && autorId) ids.add(autorId);
+    else if (destino.tipo === 'JEFE_AREA') {
+      for (const persona of personal) if (normalizar(persona.cargo) === 'jefe de area' && areas.some(area => AREAS[area] === normalizar(persona.area))) ids.add(persona.id);
+    }
     else if (destino.tipo === 'GRUPO') {
       for (const persona of personal) {
         if ((!destino.area || normalizar(persona.area) === normalizar(destino.area)) && (!destino.cargo || normalizar(persona.cargo) === normalizar(destino.cargo))) ids.add(persona.id);
@@ -72,6 +84,12 @@ const alertaDeFicha = (regla, evento, ficha, marca) => ({
   enlace: enlaceFicha(ficha), clave: `${regla.id}:${evento}:${ficha.id}:${marca}`,
 });
 
+/** Alerta de una cotización: el movimiento trae su título y su enlace. */
+const alertaDeAviso = (regla, evento, ficha, aviso, marca) => ({
+  reglaId: regla.id, clase: regla.clase, negociacionId: ficha.id, titulo: cortar(aviso.titulo, 200),
+  detalle: cortar([ficha.titulo, ficha.empresa].filter(Boolean).join(' · '), 500), enlace: aviso.enlace, clave: `${regla.id}:${evento}:${aviso.origen}:${marca}`,
+});
+
 /**
  * Las detenidas de una persona van en una sola alerta que se mantiene al día:
  * una por ficha llenaría la bandeja y nadie la leería.
@@ -89,7 +107,7 @@ const resumenDetenidas = (regla, fichas) => {
   };
 };
 
-const TIPOS_DESTINO = Object.freeze(['RESPONSABLE', 'PERSONA', 'GRUPO']);
+const TIPOS_DESTINO = Object.freeze(['RESPONSABLE', 'PERSONA', 'GRUPO', 'JEFE_AREA', 'AUTOR']);
 
 const leerDestinatarios = (json) => {
   try {
@@ -100,4 +118,4 @@ const leerDestinatarios = (json) => {
   }
 };
 
-module.exports = { EVENTOS, alcanza, alertaDeFicha, destinatariosDe, eventosDe, leerDestinatarios, resumenDetenidas };
+module.exports = { EVENTOS, alcanza, alertaDeAviso, alertaDeFicha, destinatariosDe, eventosDe, leerDatos, leerDestinatarios, resumenDetenidas };

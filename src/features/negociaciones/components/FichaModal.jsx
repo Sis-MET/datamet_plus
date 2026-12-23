@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ArrowRight, Ban, FilePenLine, MessageSquareText, PlusCircle, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Ban, FilePenLine, FileText, MessageSquareText, PlusCircle, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dropdown } from '../../calibration/components/Dropdown';
 import { BlockTitle, CancelButton, DangerButton, FieldLabel, Modal, ModalColumns, ModalSection, PrimaryButton } from '../../calibration/components/primitives';
@@ -10,9 +10,10 @@ import { negociacionesApi } from '../api/negociaciones';
 import { cuerpoDeFormulario, formularioDeFicha, hayCambios, nombreEmpresa, opcionesEtapas, textoDias } from '../domain/negociaciones';
 import { DetalleBitrix } from './DetalleBitrix';
 import { FormularioFicha } from './FormularioFicha';
+import { ServiciosFicha } from './ServiciosFicha';
 import { PuntoEtapa } from './comunes';
 
-const ICONO_MOVIMIENTO = { CREACION: PlusCircle, ETAPA: ArrowRight, EDICION: FilePenLine, NOTA: MessageSquareText, ANULACION: Ban };
+const ICONO_MOVIMIENTO = { CREACION: PlusCircle, ETAPA: ArrowRight, EDICION: FilePenLine, NOTA: MessageSquareText, ANULACION: Ban, COTIZACION: FileText };
 
 const valorCambio = (valor) => (valor === null || valor === '' ? 'vacío' : valor === true ? 'sí' : valor === false ? 'no' : String(valor));
 
@@ -155,6 +156,7 @@ function Contenido({ ficha, catalogo, faltan, onFicha, onFaltan, onClose }) {
                 </div>
               )}
             </div>
+            <ServiciosFicha ficha={ficha} bloqueada={anulada} />
             {!anulada && (
               <div>
                 <FieldLabel htmlFor="neg-nota">Agregar una nota</FieldLabel>

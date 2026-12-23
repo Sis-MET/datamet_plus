@@ -156,6 +156,8 @@ export const APP_VIEWS = {
     area: { id: 'comercial', nombre: 'Comercial' },
     sections: [
       { id: 'tablero', label: 'Tablero' },
+      { id: 'cotizaciones', label: 'Cotizaciones' },
+      { id: 'tarifas', label: 'Tarifas y condiciones', visible: user => tienePermiso(user, 'negociaciones.tarifas') },
       // Con `visible` y no con `permiso`: el permiso no abre el apartado a otra área.
       { id: 'embudos', label: 'Embudos y etapas', visible: user => tienePermiso(user, 'negociaciones.configurar') },
       { id: 'alertas', label: 'Reglas de alertas', visible: user => tienePermiso(user, 'negociaciones.configurar') },

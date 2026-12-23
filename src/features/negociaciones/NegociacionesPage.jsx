@@ -4,13 +4,15 @@ import { usePestanaRuta } from '../../shared/navigation/ruta';
 import { ErrorCarga } from '../comercial/components/comunes';
 import { useResource } from '../system/hooks/useResource';
 import { negociacionesApi } from './api/negociaciones';
+import { CotizacionesPanel } from './components/CotizacionesPanel';
 import { EmbudosPanel } from './components/EmbudosPanel';
 import { ReglasPanel } from './components/ReglasPanel';
 import { TableroPanel } from './components/TableroPanel';
+import { TarifasPanel } from './components/TarifasPanel';
 import '../calibration/calibration.css';
 import './negociaciones.css';
 
-const PESTANAS = ['tablero', 'embudos', 'alertas'];
+const PESTANAS = ['tablero', 'cotizaciones', 'tarifas', 'embudos', 'alertas'];
 
 /**
  * Negociaciones: el CRM propio de DataMET+ (migración 044). El tablero muestra
@@ -20,7 +22,9 @@ const PESTANAS = ['tablero', 'embudos', 'alertas'];
 export function NegociacionesPage({ currentUser }) {
   const { pestana: pedida, detalle, irADetalle } = usePestanaRuta('negociaciones', PESTANAS, { clave: 'datamet_negociaciones_tab', predeterminada: 'tablero' });
   const configura = tienePermiso(currentUser, 'negociaciones.configurar');
-  const pestana = configura ? pedida : 'tablero';
+  const tarifas = tienePermiso(currentUser, 'negociaciones.tarifas');
+  const permitida = { tarifas, embudos: configura, alertas: configura }[pedida] ?? true;
+  const pestana = permitida ? pedida : 'tablero';
   const { data: catalogo, error, reload } = useResource(negociacionesApi.catalogo);
 
   return (
@@ -38,6 +42,8 @@ export function NegociacionesPage({ currentUser }) {
           <TableroPanel key={detalle[1] === 'detenidas' ? `detenidas-${detalle[0]}` : 'tablero'} catalogo={catalogo} embudoId={Number(detalle[0]) || null}
             fichaId={Number(detalle[1]) || null} soloDetenidas={detalle[1] === 'detenidas'} irADetalle={irADetalle} />
         )}
+        {pestana === 'cotizaciones' && <CotizacionesPanel id={Number(detalle[0]) || null} irADetalle={irADetalle} />}
+        {pestana === 'tarifas' && <TarifasPanel />}
         {pestana === 'embudos' && catalogo && <EmbudosPanel camposPedibles={catalogo.camposPedibles} onCambio={reload} />}
         {pestana === 'alertas' && catalogo && <ReglasPanel catalogo={catalogo} />}
       </main>

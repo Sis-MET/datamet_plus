@@ -58,6 +58,15 @@ const PERMISOS = Object.freeze([
     modulo: 'Negociaciones',
     inicial: [JEFES_DE_AREA],
   },
+  // Cotizador (migración 047): cada área mantiene sus precios.
+  {
+    clave: 'negociaciones.tarifas',
+    nombre: 'Cambiar tarifas y condiciones de las cotizaciones',
+    corto: 'Cotizaciones · tarifas',
+    descripcion: 'Negociaciones › Tarifas y condiciones: precios, clasificación de balanzas, recargos, textos y si la revisión del área es obligatoria.',
+    modulo: 'Negociaciones',
+    inicial: [JEFES_DE_AREA],
+  },
 ]);
 
 const CLAVES = Object.freeze(PERMISOS.map(permiso => permiso.clave));

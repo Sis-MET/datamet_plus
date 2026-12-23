@@ -1,6 +1,7 @@
 /** Validación de Negociaciones: filtros del tablero, ficha, movimientos y embudos. */
 const { z } = require('zod');
 const { EVENTOS } = require('./alertas.domain');
+const { AREAS, ESTADOS } = require('./cotizador.domain');
 const { CAMPOS_PEDIBLES, MODOS, MONEDAS, RESULTADOS, httpError } = require('./negociaciones.domain');
 
 const MAX_MONTO = 999999999999.99;
@@ -72,7 +73,7 @@ const embudo = {
 const version = z.coerce.number({ error: 'Falta la versión de la ficha.' }).int().min(1);
 
 const destinatario = z.discriminatedUnion('tipo', [
-  z.object({ tipo: z.literal('RESPONSABLE') }),
+  z.object({ tipo: z.enum(['RESPONSABLE', 'JEFE_AREA', 'AUTOR']) }),
   z.object({ tipo: z.literal('PERSONA'), usuarioId: id('Elige la persona.') }),
   z.object({ tipo: z.literal('GRUPO'), area: opcionalTexto(60), cargo: opcionalTexto(60) })
     .refine(grupo => grupo.area || grupo.cargo, 'Elige el área o el cargo del grupo.'),
@@ -95,7 +96,54 @@ const filtros = {
   detenidas: booleano.optional().default(false),
 };
 
+const montoRequerido = monto.refine(value => value !== null, 'Escribe el precio.');
+const area = z.enum(['CAL', 'ST'], { error: 'Área inválida.' });
+
+const lineaCotizacion = z.object({
+  area: z.enum(Object.keys(AREAS), { error: 'Área inválida.' }),
+  servicioId: opcional(id()).optional().default(null),
+  categoriaId: opcional(id()).optional().default(null),
+  descripcion: textoRequerido(500, 'Cada línea necesita una descripción.'),
+  cantidad: z.preprocess(value => Number(String(value ?? '').replace(',', '.')), z.number({ error: 'Cantidad inválida.' }).gt(0, 'La cantidad debe ser mayor que cero.').max(100000, 'Cantidad demasiado grande.')),
+  precio: montoRequerido,
+  factores: z.array(id()).max(10).optional().default([]),
+  equipos: z.array(z.object({ codMetrica: textoRequerido(30, 'Equipo inválido.'), descripcion: opcionalTexto(300).transform(value => value || '') })).max(500, 'Una línea admite hasta 500 balanzas.').optional().default([]),
+}).refine(linea => linea.equipos.length <= linea.cantidad, 'Una línea tiene más balanzas elegidas que su cantidad.');
+
+const cotizacion = {
+  moneda: z.enum(['BOB', 'USD'], { error: 'Moneda inválida.' }),
+  tipoCambio: opcional(z.preprocess(value => Number(String(value).replace(',', '.')), z.number({ error: 'Tipo de cambio inválido.' }).gt(0, 'Tipo de cambio inválido.').max(1000, 'Tipo de cambio inválido.'))).optional().default(null),
+  descuentoPct: z.preprocess(value => (value === '' || value === null || value === undefined ? 0 : Number(String(value).replace(',', '.'))), z.number({ error: 'Descuento inválido.' }).min(0, 'El descuento va de 0 a 100 %.').max(100, 'El descuento va de 0 a 100 %.')),
+  validezDias: z.coerce.number({ error: 'Validez inválida.' }).int().min(1, 'La validez va de 1 a 365 días.').max(365, 'La validez va de 1 a 365 días.'),
+  presentacion: opcionalTexto(600),
+  nota: opcionalTexto(1000),
+  lineas: z.array(lineaCotizacion).max(200, 'Una cotización admite hasta 200 líneas.'),
+  // Sin este dato, las condiciones salen solas según lo cotizado.
+  condiciones: z.array(z.object({ titulo: textoRequerido(150, 'Una condición no tiene título.'), texto: textoRequerido(2000, 'Una condición no tiene texto.') })).max(100).nullable().optional().default(null),
+};
+
+const clave = z.string().min(1).max(40);
+const tarifa = z.object({
+  version,
+  confirmar: booleano.optional().default(false),
+  servicios: z.array(z.object({ id: opcional(id()).optional().default(null), clave, codigo: opcionalTexto(10), nombre: textoRequerido(120, 'Cada servicio necesita un nombre.'), unidad: opcionalTexto(30), porCategoria: booleano, activo: booleano })).max(200),
+  categorias: z.array(z.object({ id: opcional(id()).optional().default(null), clave, nombre: textoRequerido(80, 'Cada categoría necesita un nombre.'), detalle: opcionalTexto(200), activo: booleano })).max(100),
+  precios: z.array(z.object({ servicio: clave, categoria: clave.nullable(), precio: montoRequerido })).max(5000),
+});
+
 const schemas = {
+  areaTarifa: z.object({ area: z.enum(Object.keys(AREAS), { error: 'Lista de precios inválida.' }) }),
+  tarifa,
+  factores: z.object({ factores: z.array(z.object({ id: opcional(id()).optional().default(null), nombre: textoRequerido(80, 'Cada recargo necesita un nombre.'), factor: z.preprocess(value => Number(String(value).replace(',', '.')), z.number({ error: 'Factor inválido.' }).gt(0, 'El factor debe ser mayor que cero.').max(20, 'Factor demasiado grande.')), activo: booleano })).max(50) }),
+  condiciones: z.object({ condiciones: z.array(z.object({ id: opcional(id()).optional().default(null), area: z.enum(['TODAS', 'CAL', 'ST', 'COM'], { error: 'Área inválida.' }), titulo: textoRequerido(150, 'Cada condición necesita un título.'), texto: textoRequerido(2000, 'Cada condición necesita un texto.'), predeterminada: booleano, activo: booleano })).max(200) }),
+  ajustesCotizacion: z.object({ version, validezDias: cotizacion.validezDias, revisionCal: booleano, revisionSt: booleano, presentacion: opcionalTexto(600) }),
+  listaCotizaciones: z.object({ q: filtro(z.string().trim().max(80)), estado: filtro(z.enum(ESTADOS, { error: 'Estado inválido.' })), negociacionId: filtro(id()), page: filtro(z.coerce.number().int().min(1).max(10000)) }),
+  crearCotizacion: z.object({ negociacionId: id('Elige la negociación.') }),
+  guardarCotizacion: z.object({ ...cotizacion, version }),
+  pasoCotizacion: z.object({ version }),
+  revisionCotizacion: z.object({ version, area, aprobar: booleano, nota: opcionalTexto(1000) }),
+  respuestaCotizacion: z.object({ version, acepta: booleano, ordenCompra: opcionalTexto(200), motivo: opcionalTexto(300) }),
+  equiposDe: z.object({ codigo: z.string().trim().regex(/^\d{4}(-\d{2,3})?$/, 'Código de cliente o planta inválido.') }),
   buscarClientes: z.object({ q: textoRequerido(80, 'Escribe al menos 2 caracteres para buscar.', 2) }),
   tablero: z.object({ embudo: filtro(id('Embudo inválido.')), ...filtros }),
   masFichas: z.object({ desde: z.coerce.number().int().min(0).max(100000).default(0), ...filtros }),

@@ -6,6 +6,7 @@
  * cada paso queda en CRM_MOVIMIENTOS.
  */
 const alertas = require('./alertas.service');
+const cotizaciones = require('./cotizador.service');
 const {
   CAMPOS_FICHA, CAMPOS_PEDIBLES, cambiosFicha, diasEnEtapa, estaDetenida, faltantes, httpError,
 } = require('./negociaciones.domain');
@@ -411,6 +412,7 @@ const anular = async (id, { version, motivo }, user) => {
   await withTransaction(async (newRequest) => {
     await reservar(newRequest, id, version);
     const actor = await actorDe(user, newRequest());
+    await cotizaciones.cerrarDeNegociacion(newRequest, id, motivo, actor);
     await run(
       `UPDATE dbo.CRM_NEGOCIACIONES SET anulada_en = SYSUTCDATETIME(), anulada_motivo = @motivo, editada = 1, version = version + 1,
          actualizado_por = @usuario, actualizado_en = SYSUTCDATETIME() WHERE id = @id`,

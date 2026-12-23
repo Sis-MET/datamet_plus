@@ -65,15 +65,21 @@ const revisarMovimientos = async (newRequest, reglas, personal) => {
   let creadas = 0;
   for (const mov of movimientos) {
     const ficha = { ...mapFicha(mov), embudoId: mov.embudo_del_movimiento, etapaId: mov.etapa_despues ?? mov.etapa_id };
+    const aviso = mov.tipo === 'COTIZACION' ? dom.leerDatos(mov) : null;
     for (const evento of dom.eventosDe(mov)) {
       for (const regla of reglas.filter(item => item.evento === evento && dom.alcanza(item, ficha))) {
-        for (const usuarioId of dom.destinatariosDe(regla, ficha, personal)) {
+        for (const usuarioId of dom.destinatariosDe(regla, { ...ficha, ...aviso }, personal)) {
           // A nadie se le avisa lo que hizo él mismo.
           if (personal.find(persona => persona.id === usuarioId)?.usuario === mov.usuario) continue;
-          await guardarAlerta(newRequest, usuarioId, dom.alertaDeFicha(regla, evento, ficha, mov.movimiento));
+          await guardarAlerta(newRequest, usuarioId, aviso ? dom.alertaDeAviso(regla, evento, ficha, aviso, mov.movimiento) : dom.alertaDeFicha(regla, evento, ficha, mov.movimiento));
           creadas += 1;
         }
       }
+    }
+    // Una revisión respondida resuelve lo que estaba por hacer.
+    if (aviso?.cierra) {
+      await run(`UPDATE dbo.APP_ALERTAS SET resuelta_en = SYSUTCDATETIME(), resuelta_por = 'sistema' WHERE negociacion_id = @id AND resuelta_en IS NULL AND clave LIKE @clave`,
+        [['id', sql.Int, mov.id], ['clave', sql.VarChar(120), `%:${aviso.cierra}:${aviso.origen}:%`]], newRequest());
     }
     // Al avanzar o anularse, el aviso de su fecha ya no corresponde.
     if (['ETAPA', 'ANULACION'].includes(mov.tipo)) {

@@ -5,12 +5,17 @@ export const EVENTOS = {
   NUEVA: { label: 'Se crea una negociación', corto: 'Nueva en', ayuda: 'Solo las que se crean en DataMET+.' },
   ASIGNADA: { label: 'Le asignan una negociación a alguien', corto: 'Asignada en', ayuda: 'Al crearla con responsable o al cambiarlo.' },
   DETENIDA: { label: 'Hay negociaciones detenidas', corto: 'Detenidas en', ayuda: 'Las que pasaron los días que puso cada etapa. Cada persona recibe una sola alerta con todas las suyas.' },
+  REVISION: { label: 'Una cotización espera revisión', corto: 'Revisión pedida en', ayuda: 'Se resuelve sola cuando el área responde.' },
+  REVISADA: { label: 'Un área respondió la revisión', corto: 'Revisión respondida en', ayuda: 'Aprobada u observada.' },
+  ACEPTADA: { label: 'El cliente aceptó una cotización', corto: 'Cotización aceptada en', ayuda: 'Al registrar su respuesta.' },
   FECHA: { label: 'Se acerca la fecha prevista', corto: 'Fecha prevista en', ayuda: 'Si pasa de etapa antes, la alerta se resuelve sola.' },
 };
 
-/** Destinatarios que dependen de cada caso. */
+/** Destinatarios que dependen de cada caso. Los dos últimos valen para cotizaciones. */
 export const DESTINOS = {
   RESPONSABLE: { label: 'Responsable de la negociación', corto: 'el responsable' },
+  JEFE_AREA: { label: 'Jefe del área que hace el servicio', corto: 'el jefe del área del servicio' },
+  AUTOR: { label: 'Quien preparó la cotización', corto: 'quien preparó la cotización' },
 };
 
 export const CLASES = {

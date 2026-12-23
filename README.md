@@ -17,7 +17,7 @@ Aplicación interna de Métrica Ltda. que reúne el apartado RIM (registros, num
 - **Calibración:** plan anual de calibraciones, verificaciones internas y actividades del área, con alertas en el cronograma y por correo.
 - **Soporte técnico:** informes de los 8 servicios del área a partir de lo que sube ServiceMET, con el diseño de las plantillas Excel, fotografías, edición con historial, emisión y PDF; y los próximos servicios que sugieren los técnicos, con línea de tiempo, seguimiento y avisos por correo.
 - **Comercial:** facturas con sus líneas por categoría, pagos aplicados a una o varias facturas y cuentas por cobrar por días de mora, con historial y sin borrar nada; carga inicial desde el Excel de facturación.
-- **Negociaciones (en pruebas):** el CRM propio, con embudos y etapas que cada área configura en pantalla, tablero, ficha con historial, copia completa de Bitrix24 y alertas con reglas propias.
+- **Negociaciones (en pruebas):** el CRM propio, con embudos y etapas que cada área configura en pantalla, tablero, ficha con historial, cotizaciones de servicio con su PDF, copia completa de Bitrix24 y alertas con reglas propias.
 - **Control de cambios y registro de fallas:** historial de los cambios del sistema con su validación y aprobación, y registro de las fallas con sus acciones (NB/ISO/IEC 17025, 7.11).
 - **Gestión de permisos:** Sistemas y el jefe de Sistemas conceden permisos con nombre (por ejemplo, ver los tiempos de servicio) a una persona o a un grupo, sin tocar el código; cada cambio queda en un historial que no se modifica ni se borra (7.11.3 a, 8.4).
 
@@ -663,6 +663,22 @@ Sistemas. No escribe nada en Bitrix24.
   «Probar» cuenta cuántas habría dado sin enviar ninguna. Las detenidas de una
   persona van en una sola alerta. A nadie se le avisa lo que hizo él mismo, ni
   lo que carga Bitrix24.
+- **Tarifas y condiciones** (permiso `negociaciones.tarifas`; al inicio, los
+  jefes de área): precios de Calibración, Soporte técnico, logística y repuestos,
+  recargos y condiciones, editables como una planilla. La primera vez se copian
+  de DataMET (`DATA_COTIZACION_*`, `DATA_PRECIOS_*`, que solo se leen) y quedan
+  **sin confirmar** hasta que el área lo haga. Un precio nuevo no borra el
+  anterior ni cambia una cotización ya guardada.
+- **Cotizaciones de servicio** (migración 047): se crean desde la ficha, con
+  líneas de tarifa o escritas a mano, balanzas de DataMET, descuento solo en
+  servicios, condiciones según lo cotizado y PDF. Siguen los códigos de siempre
+  (`0726-C01-26 1`, `0726-S01-1-26`): el número continúa después del mayor que
+  haya en las cotizaciones, las fichas, el Cronograma, las tablas de ServiceMET y
+  la copia de Bitrix24. Si se exige la revisión de un área se elige en *Ajustes*.
+  Una enviada no se modifica: se hace otra revisión, que la reemplaza. «Marcar
+  como enviada» no manda ningún correo.
+
+Anular una negociación anula también sus cotizaciones en curso.
 
 La copia automática está apagada: `BITRIX_COPIA_ENABLED=true` la enciende cada
 `BITRIX_COPIA_HORAS` (6) y pone al día las fichas que nadie tocó aquí.
@@ -672,8 +688,9 @@ desactivan. `CRM_MOVIMIENTOS` guarda cada paso de cada ficha y
 `CRM_CONFIG_HISTORIAL`, cada cambio de los embudos; la base rechaza modificar o
 borrar sus filas. Si dos personas guardan a la vez, la segunda recibe un aviso.
 
-Migraciones 044 (embudos y fichas), 045 (copia completa) y 046 (alertas). Reglas
-sin base de datos en `negociaciones.domain.js` y `alertas.domain.js`.
+Migraciones 044 (embudos y fichas), 045 (copia completa), 046 (alertas) y 047
+(cotizaciones). Reglas sin base de datos en `negociaciones.domain.js`,
+`alertas.domain.js` y `cotizador.domain.js`.
 
 ## Comercial
 

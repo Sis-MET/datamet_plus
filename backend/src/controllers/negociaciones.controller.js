@@ -19,7 +19,7 @@ const handle = (accion, status = 200) => async (req, res, next) => {
   try {
     return res.status(status).json({ success: true, data: await accion(req) });
   } catch (error) {
-    if ([400, 404, 409, 503].includes(error.statusCode)) {
+    if ([400, 403, 404, 409, 503].includes(error.statusCode)) {
       return res.status(error.statusCode).json({ success: false, message: error.message, code: error.code, faltan: error.faltan });
     }
     return next(error);
@@ -27,9 +27,13 @@ const handle = (accion, status = 200) => async (req, res, next) => {
 };
 
 module.exports = {
+  handle,
+  readId,
   catalogo: handle(async req => ({
     ...(await negociaciones.catalogo()),
-    puede: { configurar: await permisos.tienePermiso(req.user, 'negociaciones.configurar') },
+    puede: {
+      configurar: await permisos.tienePermiso(req.user, 'negociaciones.configurar'), tarifas: await permisos.tienePermiso(req.user, 'negociaciones.tarifas'),
+    },
     yo: Number(req.user?.id) || null,
   })),
   buscarClientes: handle(req => negociaciones.buscarClientes(parse('buscarClientes', req.query))),
