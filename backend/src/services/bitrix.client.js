@@ -35,7 +35,8 @@ class BitrixError extends Error {
   }
 }
 
-const METHOD_PATTERN = /^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/i;
+// `batch` (varias llamadas en una) es el único método sin punto que se usa.
+const METHOD_PATTERN = /^(batch|[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+)$/i;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
