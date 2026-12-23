@@ -1030,6 +1030,8 @@ const actualizarPendientesEnSegundoPlano = async ({ esperadas }, user) => {
 
 module.exports = {
   SITUACIONES,
+  buscadorDePersonas,
+  personalConClaves,
   actualizarNegociacion,
   actualizarPendientesEnSegundoPlano,
   negociacionesDeFactura,

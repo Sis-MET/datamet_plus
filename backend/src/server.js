@@ -5,6 +5,7 @@ const { startCalibrationScheduler, stopCalibrationScheduler } = require('./servi
 const { startSoporteScheduler, stopSoporteScheduler } = require('./services/soporte.scheduler');
 const { startComercialBitrixScheduler, stopComercialBitrixScheduler } = require('./services/comercial.bitrix.scheduler');
 const { startComercialEquiposScheduler, stopComercialEquiposScheduler } = require('./services/comercial.bitrix.equipos.scheduler');
+const { startNegociacionesScheduler, stopNegociacionesScheduler } = require('./services/negociaciones.scheduler');
 const { recordFailure } = require('./services/system.failures');
 
 // Errores que escapan a las rutas y tareas: también al registro de fallas.
@@ -32,6 +33,8 @@ const startServer = async () => {
     startComercialBitrixScheduler();
     // 5. Equipos de DataMET en las cotizaciones de Bitrix24 (apagado por omisión)
     startComercialEquiposScheduler();
+    // 6. Copia completa de Bitrix24 para Negociaciones (apagada por omisión)
+    startNegociacionesScheduler();
 
     // Manejo de cierres gráciles (Graceful Shutdown)
     const shutdown = () => {
@@ -40,6 +43,7 @@ const startServer = async () => {
       stopSoporteScheduler();
       stopComercialBitrixScheduler();
       stopComercialEquiposScheduler();
+      stopNegociacionesScheduler();
       server.close(() => {
         console.log('Servidor HTTP cerrado.');
         process.exit(0);

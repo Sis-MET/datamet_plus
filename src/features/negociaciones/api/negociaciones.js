@@ -18,6 +18,12 @@ export const negociacionesApi = {
   crearEmbudo: (body) => unwrap(api.post('/negociaciones/embudos', body)),
   editarEmbudo: (id, body) => unwrap(api.put(`/negociaciones/embudos/${id}`, body)),
   ordenarEmbudos: (ids) => unwrap(api.put('/negociaciones/embudos/orden', { ids })),
+  detalleBitrix: (id) => unwrap(api.get(`/negociaciones/${id}/bitrix`)),
+  estadoCopia: () => unwrap(api.get('/negociaciones/copia')),
+  copiar: (completa = false) => unwrap(api.post('/negociaciones/copia', { completa })),
+
+  estadoCarga: () => unwrap(api.get('/negociaciones/carga')),
+  cargar: () => unwrap(api.post('/negociaciones/carga', {}, { timeout: 120000 })),
 
   // Clientes y plantas de DataMET (solo lectura).
   clientes: (q) => unwrap(api.get('/negociaciones/clientes', { q })),

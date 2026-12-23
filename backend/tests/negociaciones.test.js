@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const app = require('../src/app');
 const { modulosEnPruebas, nivelDeArea, mensajeSinAcceso } = require('../src/services/access.areas');
 const domain = require('../src/services/negociaciones.domain');
+const { etapasDe, filaDeComercial, filaDeProspecto } = require('../src/services/negociaciones.carga.fuentes');
 const { parse } = require('../src/services/negociaciones.validation');
 
 const etapa = (datos) => ({ id: null, nombre: 'Etapa', ayuda: null, color: '#3b82f6', resultado: 'ABIERTA', diasAviso: null, pide: [], activo: true, moverA: null, ...datos });
@@ -66,6 +67,33 @@ test('la validación acepta montos con formato boliviano y rechaza lo inválido'
   assert.throws(() => parse('crearEmbudo', { nombre: 'E', activo: true, etapas: [{ nombre: 'A', color: 'rojo', resultado: 'ABIERTA', activo: true }] }), falla(400, /Color/));
 });
 
+test('la carga une la ficha de Bitrix24 con el cliente y la planta de DataMET, si existen', () => {
+  const enlaces = { clientes: new Set(['0458']), plantas: new Set(['0458-11']) };
+  const fila = { deal_id: 7, etapa_id: 'NEW', titulo: 'T', embudo: 'Ejecución de CAL', monto: '10.5', moneda: 'USD', empresa: 'E', modificada: new Date(0) };
+  const unida = filaDeComercial({ ...fila, empresa_codigo: '458-11' }, enlaces);
+  assert.deepEqual([unida.clienteCodigo, unida.plantaCodigo, unida.monto, unida.moneda], ['0458', '0458-11', 10.5, 'USD']);
+  assert.deepEqual([unida.incluyeVenta, unida.incluyeCal, unida.incluyeSt], [false, true, false]);
+  const suelta = filaDeComercial({ ...fila, embudo: 'Ventas', monto: 0, moneda: 'ARS', empresa_codigo: '0999-01' }, enlaces);
+  assert.deepEqual([suelta.clienteCodigo, suelta.plantaCodigo, suelta.monto, suelta.moneda, suelta.incluyeVenta], [null, null, null, 'BOB', true]);
+});
+
+test('un prospecto toma el color de su etapa, su contacto y solo un correo válido', () => {
+  const estados = [
+    { ENTITY_ID: 'STATUS', STATUS_ID: 'JUNK', NAME: 'No útil', SORT: '30', SEMANTICS: 'F', COLOR: '#FF5752' },
+    { ENTITY_ID: 'STATUS', STATUS_ID: 'NEW', NAME: 'Sin asignar', SORT: '10', EXTRA: { SEMANTICS: 'process', COLOR: '#39A8EF' } },
+    { ENTITY_ID: 'DEAL_STAGE', STATUS_ID: 'WON', NAME: 'Ganado', SORT: '5', SEMANTICS: 'S', COLOR: '' },
+  ];
+  assert.deepEqual(etapasDe(estados, 'STATUS', 'LEAD:'), [
+    { codigo: 'LEAD:NEW', nombre: 'Sin asignar', resultado: 'ABIERTA', color: '#39a8ef' }, { codigo: 'LEAD:JUNK', nombre: 'No útil', resultado: 'PERDIDA', color: '#ff5752' },
+  ]);
+  assert.equal(etapasDe(estados, 'DEAL_STAGE')[0].resultado, 'GANADA');
+  const contexto = { empresas: new Map(), campoCodigo: null, enlaces: { clientes: new Set(), plantas: new Set() }, responsable: () => ({ responsableId: 3, responsableNombre: 'P' }) };
+  const lead = { ID: '5', STATUS_ID: 'NEW', TITLE: 'Pedido  web', NAME: 'Ana', LAST_NAME: 'Q', PHONE: [{ VALUE: '700' }], EMAIL: [{ VALUE: 'no tiene' }], COMPANY_TITLE: 'E', DATE_CREATE: '2026-01-02T10:00:00+03:00', COMMENTS: '<p>Hola<br>mundo &amp; más</p>' };
+  const fila = filaDeProspecto(lead, contexto);
+  assert.deepEqual([fila.titulo, fila.contacto, fila.telefono, fila.correo, fila.descripcion, fila.codigoEtapa], ['Pedido web', 'Ana Q', '700', null, 'Hola\nmundo & más', 'LEAD:NEW']);
+  assert.equal(fila.desde.toISOString(), '2026-01-02T07:00:00.000Z');
+});
+
 test('en pruebas solo entra Sistemas, y las rutas exigen sesión', async (t) => {
   assert.ok(modulosEnPruebas().includes('negociaciones'));
   assert.equal(nivelDeArea('negociaciones', { area: 'Comercial', acceso_cron: '2' }), null);
@@ -74,7 +102,7 @@ test('en pruebas solo entra Sistemas, y las rutas exigen sesión', async (t) => 
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   t.after(() => new Promise(resolve => server.close(resolve)));
-  for (const [method, ruta] of [['GET', '/catalogo'], ['GET', '/tablero'], ['GET', '/clientes?q=ab'], ['POST', ''], ['PUT', '/embudos/1'], ['GET', '/1']]) {
+  for (const [method, ruta] of [['GET', '/catalogo'], ['GET', '/tablero'], ['GET', '/clientes?q=ab'], ['POST', ''], ['PUT', '/embudos/1'], ['POST', '/carga'], ['POST', '/copia'], ['GET', '/1/bitrix'], ['GET', '/1']]) {
     const res = await fetch(`http://127.0.0.1:${server.address().port}/api/negociaciones${ruta}`, { method });
     assert.equal(res.status, 401, `${method} ${ruta}`);
   }

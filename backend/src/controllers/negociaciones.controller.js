@@ -1,3 +1,6 @@
+const bitrix = require('../services/negociaciones.bitrix');
+const carga = require('../services/negociaciones.carga');
+const copia = require('../services/negociaciones.copia');
 const embudos = require('../services/negociaciones.embudos');
 const negociaciones = require('../services/negociaciones.service');
 const permisos = require('../services/permisos');
@@ -42,4 +45,10 @@ module.exports = {
   crearEmbudo: handle(req => embudos.crear(parse('crearEmbudo', req.body), req.user), 201),
   editarEmbudo: handle(req => embudos.editar(readId(req.params.id), parse('editarEmbudo', req.body), req.user)),
   ordenarEmbudos: handle(req => embudos.ordenar(parse('ordenEmbudos', req.body), req.user)),
+
+  estadoCarga: handle(() => carga.estado()),
+  cargar: handle(req => carga.cargar(req.user)),
+  detalleBitrix: handle(req => bitrix.detalle(readId(req.params.id))),
+  estadoCopia: handle(() => copia.estado()),
+  copiar: handle(req => copia.copiarEnSegundoPlano({ por: String(req.user?.usuario || 'usuario'), completa: parse('copia', req.body).completa }), 202),
 };

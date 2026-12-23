@@ -17,7 +17,7 @@ Aplicación interna de Métrica Ltda. que reúne el apartado RIM (registros, num
 - **Calibración:** plan anual de calibraciones, verificaciones internas y actividades del área, con alertas en el cronograma y por correo.
 - **Soporte técnico:** informes de los 8 servicios del área a partir de lo que sube ServiceMET, con el diseño de las plantillas Excel, fotografías, edición con historial, emisión y PDF; y los próximos servicios que sugieren los técnicos, con línea de tiempo, seguimiento y avisos por correo.
 - **Comercial:** facturas con sus líneas por categoría, pagos aplicados a una o varias facturas y cuentas por cobrar por días de mora, con historial y sin borrar nada; carga inicial desde el Excel de facturación.
-- **Negociaciones (en pruebas):** el CRM propio, con embudos y etapas que cada área configura en pantalla, tablero y ficha con historial.
+- **Negociaciones (en pruebas):** el CRM propio, con embudos y etapas que cada área configura en pantalla, tablero, ficha con historial y copia completa de Bitrix24.
 - **Control de cambios y registro de fallas:** historial de los cambios del sistema con su validación y aprobación, y registro de las fallas con sus acciones (NB/ISO/IEC 17025, 7.11).
 - **Gestión de permisos:** Sistemas y el jefe de Sistemas conceden permisos con nombre (por ejemplo, ver los tiempos de servicio) a una persona o a un grupo, sin tocar el código; cada cambio queda en un historial que no se modifica ni se borra (7.11.3 a, 8.4).
 
@@ -642,14 +642,31 @@ Sistemas. No escribe nada en Bitrix24.
   significa, a los cuántos días sin moverse se marca *detenida* y qué datos pide:
   «Avisa» deja pasar y lo recuerda, «Obliga» no deja pasar. Al desactivar una
   etapa se elige a cuál pasan sus fichas.
+- **Copia completa de Bitrix24** (`CRM_BITRIX_REGISTROS`): cada negociación,
+  prospecto, empresa, contacto, cotización, factura, actividad, comentario y
+  cambio de etapa, con todos sus campos. Usa el webhook de Comercial
+  (`BITRIX_WEBHOOK_URL`) con un cliente que rechaza todo lo que no sea leer, y
+  quita la clave del webhook de los enlaces antes de guardar. La primera vez
+  copia todo (unos 8 minutos) y después solo lo que cambió, con una completa por
+  semana. No trae las tareas (el webhook no tiene ese permiso) ni el contenido
+  de los archivos adjuntos.
+- **Traer al tablero:** pasa de la copia a los embudos y las fichas. Los
+  prospectos entran como el embudo «Prospectos». Se puede repetir: no toca los
+  embudos ya cargados ni las fichas modificadas en DataMET+. Sin la copia
+  completa usa la de Comercial (`COM_BITRIX_*`, desde 2025).
+- **Todo lo de Bitrix24**, en cada ficha: sus campos de allá, contactos,
+  actividades, comentarios, cambios de etapa y facturas del CRM.
+
+La copia automática está apagada: `BITRIX_COPIA_ENABLED=true` la enciende cada
+`BITRIX_COPIA_HORAS` (6) y pone al día las fichas que nadie tocó aquí.
 
 Nada se borra: una ficha se anula con motivo, y una etapa o un embudo se
 desactivan. `CRM_MOVIMIENTOS` guarda cada paso de cada ficha y
 `CRM_CONFIG_HISTORIAL`, cada cambio de los embudos; la base rechaza modificar o
 borrar sus filas. Si dos personas guardan a la vez, la segunda recibe un aviso.
 
-Migración 044 (embudos y fichas). Reglas sin base de datos en
-`negociaciones.domain.js`.
+Migraciones 044 (embudos y fichas) y 045 (copia completa). Reglas sin base de
+datos en `negociaciones.domain.js`.
 
 ## Comercial
 

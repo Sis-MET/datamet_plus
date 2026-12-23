@@ -54,7 +54,7 @@ const PERMISOS = Object.freeze([
     clave: 'negociaciones.configurar',
     nombre: 'Configurar los embudos de Negociaciones',
     corto: 'Negociaciones · configurar',
-    descripcion: 'Negociaciones › Embudos y etapas: crear, renombrar, ordenar y desactivar embudos y etapas, y elegir qué datos piden.',
+    descripcion: 'Negociaciones › Embudos y etapas: crear, renombrar, ordenar y desactivar embudos y etapas, elegir qué datos piden y traer las fichas de Bitrix24.',
     modulo: 'Negociaciones',
     inicial: [JEFES_DE_AREA],
   },

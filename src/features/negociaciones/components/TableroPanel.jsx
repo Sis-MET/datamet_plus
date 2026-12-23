@@ -119,7 +119,7 @@ export function TableroPanel({ catalogo, embudoId, fichaId, soloDetenidas = fals
   if (!embudo) {
     return (
       <EmptyState icon={Columns3} title="Todavía no hay embudos">
-        Crea uno en «Embudos y etapas». Los configura quien tiene el permiso.
+        Trae los de Bitrix24 o crea uno nuevo en «Embudos y etapas». Los configura quien tiene el permiso.
       </EmptyState>
     );
   }

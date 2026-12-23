@@ -8,6 +8,7 @@ import { fechaHora } from '../../comercial/domain/comercial';
 import { useResource } from '../../system/hooks/useResource';
 import { negociacionesApi } from '../api/negociaciones';
 import { cuerpoDeFormulario, formularioDeFicha, hayCambios, nombreEmpresa, opcionesEtapas, textoDias } from '../domain/negociaciones';
+import { DetalleBitrix } from './DetalleBitrix';
 import { FormularioFicha } from './FormularioFicha';
 import { PuntoEtapa } from './comunes';
 
@@ -170,6 +171,7 @@ function Contenido({ ficha, catalogo, faltan, onFicha, onFaltan, onClose }) {
           </div>
         </ModalSection>
       </ModalColumns>
+      {(ficha.bitrixId || ficha.bitrixProspectoId) && <DetalleBitrix ficha={ficha} />}
     </Modal>
   );
 }

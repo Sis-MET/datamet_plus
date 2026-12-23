@@ -87,6 +87,7 @@ const schemas = {
   anular: z.object({ version, motivo: textoRequerido(300, 'Escribe el motivo (al menos 10 caracteres).', 10) }),
   crearEmbudo: z.object(embudo),
   editarEmbudo: z.object({ ...embudo, version }),
+  copia: z.object({ completa: booleano.optional().default(false) }),
   ordenEmbudos: z.object({ ids: z.array(id()).min(1).max(200) }),
 };
 

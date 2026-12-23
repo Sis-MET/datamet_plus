@@ -19,7 +19,7 @@ const COLUMNAS = `
   n.incluye_venta, n.incluye_cal, n.incluye_st, n.monto, n.moneda, n.cotizacion, n.orden_compra,
   CONVERT(varchar(10), n.fecha_prevista, 23) AS fecha_prevista, n.descripcion, n.responsable_id,
   ISNULL(NULLIF(LTRIM(RTRIM(CONCAT(u.nombre1, ' ', u.apellido1))), ''), n.responsable_nombre) AS responsable_nombre,
-  n.etapa_desde, n.cerrada_en, n.motivo_perdida, n.anulada_en, n.anulada_motivo, n.bitrix_id, n.editada, n.version,
+  n.etapa_desde, n.cerrada_en, n.motivo_perdida, n.anulada_en, n.anulada_motivo, n.bitrix_id, n.bitrix_prospecto_id, n.editada, n.version,
   n.creado_por, n.creado_en, n.actualizado_por, n.actualizado_en, c.cliente_nombre`;
 
 // DATA_CLIENTES no garantiza un código único: un duplicado no debe repetir la ficha.
@@ -36,7 +36,7 @@ const DETENIDA = `(e.resultado = 'ABIERTA' AND e.dias_aviso IS NOT NULL AND n.et
 
 const TEXTO_BUSCABLE = `(n.titulo + N' ' + ISNULL(n.empresa, N'') + N' ' + ISNULL(c.cliente_nombre, N'') + N' ' + ISNULL(n.cliente_codigo, N'')
   + N' ' + ISNULL(n.planta_codigo, N'') + N' ' + ISNULL(n.contacto, N'') + N' ' + ISNULL(n.cotizacion, N'') + N' ' + ISNULL(n.orden_compra, N'')
-  + N' #' + CAST(n.id AS NVARCHAR(12)) + N' ' + ISNULL(CAST(n.bitrix_id AS NVARCHAR(12)), N'')) COLLATE Latin1_General_CI_AI`;
+  + N' #' + CAST(n.id AS NVARCHAR(12)) + N' ' + ISNULL(CAST(ISNULL(n.bitrix_id, n.bitrix_prospecto_id) AS NVARCHAR(12)), N'')) COLLATE Latin1_General_CI_AI`;
 
 const patronLike = (palabra) => `%${palabra.replace(/[\\%_[]/g, caracter => `\\${caracter}`)}%`;
 
@@ -93,6 +93,7 @@ const mapFicha = (row, etapa) => ({
   anuladaEn: iso(row.anulada_en),
   anuladaMotivo: row.anulada_motivo || null,
   bitrixId: row.bitrix_id ?? null,
+  bitrixProspectoId: row.bitrix_prospecto_id ?? null,
   version: row.version,
   creadoPor: row.creado_por,
   creadoEn: iso(row.creado_en),

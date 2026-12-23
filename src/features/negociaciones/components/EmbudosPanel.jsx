@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, Plus } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, ChevronDown, Download, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '../../../shared/components/ui/Button';
 import { cn } from '../../../shared/utils/cn';
 import { Dropdown } from '../../calibration/components/Dropdown';
 import { EmptyState, FieldLabel, Segmented, Switch, ToneBadge } from '../../calibration/components/primitives';
 import { Cargando, ErrorCarga } from '../../comercial/components/comunes';
+import { fechaHora, haceCuanto } from '../../comercial/domain/comercial';
 import { useResource } from '../../system/hooks/useResource';
 import { negociacionesApi } from '../api/negociaciones';
 import {
@@ -152,11 +153,109 @@ function Editor({ embudo, camposPedibles, onGuardado, onCancelar }) {
   );
 }
 
+/** Traer de la copia de Bitrix24 los embudos, las etapas y las fichas que falten. */
+function Carga({ onCargada }) {
+  const { data, error, reload } = useResource(negociacionesApi.estadoCarga);
+  const [cargando, setCargando] = useState(false);
+  if (error) return <ErrorCarga titulo="Bitrix24:" error={error} onRetry={reload} />;
+  if (!data) return null;
+
+  const cargar = async () => {
+    setCargando(true);
+    try {
+      const resultado = await negociacionesApi.cargar();
+      toast.success(resultado.detalle);
+      reload();
+      onCargada();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setCargando(false);
+    }
+  };
+
+  return (
+    <section aria-label="Traer al tablero" className="card flex flex-col gap-3 p-4 shadow-card">
+      <div>
+        <h3 className="text-[13.5px] font-semibold text-fg">Traer al tablero</h3>
+        <p className="mt-1 text-[12.5px] leading-relaxed text-fg-muted">
+          Pasa de la copia{data.copia.completa ? '' : ' de Comercial (desde 2025)'} al tablero: {data.copia.negociaciones.toLocaleString('es-BO')} negociaciones{data.copia.prospectos ? ` y ${data.copia.prospectos} ${data.copia.prospectos === 1 ? 'prospecto' : 'prospectos'}` : ''}{data.copia.sincronizadaEn ? `, al día ${haceCuanto(data.copia.sincronizadaEn)}` : ''}. No cambia lo que ya se modificó aquí.
+        </p>
+      </div>
+      {data.ultima && <p className="text-[12px] text-fg-subtle">Última carga: {fechaHora(data.ultima.en)}, {data.ultima.por}.</p>}
+      <Button variant="secondary" size="sm" isLoading={cargando} disabled={cargando || !data.copia.negociaciones} onClick={cargar}>
+        {!cargando && <Download className="h-4 w-4" aria-hidden="true" />} {data.cargadas ? 'Poner al día' : 'Traer todo'}
+      </Button>
+    </section>
+  );
+}
+
+/** La copia completa de Bitrix24: cuándo se hizo, qué trajo y si coincide con lo que hay allá. */
+function Copia({ onCopiada }) {
+  const { data, error, reload } = useResource(negociacionesApi.estadoCopia);
+  const [abierta, setAbierta] = useState(false);
+  const enCurso = data?.enCurso || data?.ultima?.estado === 'EN_CURSO';
+  const copiando = useRef(false);
+
+  // Mientras copia se consulta cada pocos segundos; al terminar se avisa.
+  useEffect(() => {
+    if (copiando.current && !enCurso) onCopiada();
+    copiando.current = enCurso;
+    if (!enCurso) return undefined;
+    const timer = setTimeout(reload, 5000);
+    return () => clearTimeout(timer);
+  }, [data, enCurso, onCopiada, reload]);
+
+  if (error) return <ErrorCarga titulo="Copia de Bitrix24:" error={error} onRetry={reload} />;
+  if (!data) return null;
+  const { ultima, ultimaCorrecta } = data;
+  const entidades = (enCurso ? ultima : ultimaCorrecta)?.entidades || [];
+  const copiar = async () => {
+    try {
+      await negociacionesApi.copiar();
+      reload();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
+  return (
+    <section aria-label="Copia completa de Bitrix24" className="card flex flex-col gap-3 p-4 shadow-card">
+      <div>
+        <h3 className="text-[13.5px] font-semibold text-fg">Copia completa de Bitrix24</h3>
+        <p className="mt-1 text-[12.5px] leading-relaxed text-fg-muted">
+          {enCurso ? 'Copiando… puedes seguir trabajando.' : ultimaCorrecta ? `Hecha ${haceCuanto(ultimaCorrecta.fin)}. Guarda cada registro con todos sus campos. Solo lee Bitrix24.` : 'Todavía no se hizo. Guarda cada registro con todos sus campos. Solo lee Bitrix24.'}
+        </p>
+        {!enCurso && ultima?.estado === 'ERROR' && <p className="mt-1 text-[12.5px] text-danger">La última falló: {ultima.error}</p>}
+      </div>
+      {entidades.length > 0 && (
+        <button type="button" aria-expanded={abierta} onClick={() => setAbierta(valor => !valor)} className="flex items-center gap-1 self-start text-[12.5px] font-semibold text-fg-muted hover:text-fg">
+          Qué se copió <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', abierta && 'rotate-180')} aria-hidden="true" />
+        </button>
+      )}
+      {abierta && (
+        <dl className="flex flex-col divide-y divide-line text-[12.5px]">
+          {entidades.map(item => (
+            <div key={item.entidad} className="flex justify-between gap-3 py-1.5">
+              <dt className="min-w-0 text-fg">{item.nombre}</dt>
+              <dd className="flex-none tabular-nums text-fg-muted">{(item.enCopia ?? item.leidos).toLocaleString('es-BO')}{item.enBitrix !== undefined ? ` de ${item.enBitrix.toLocaleString('es-BO')}` : ''}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      <Button variant="secondary" size="sm" isLoading={enCurso} disabled={enCurso || !data.configurado} onClick={copiar}>{enCurso ? 'Copiando' : ultimaCorrecta ? 'Copiar lo que cambió' : 'Copiar todo'}</Button>
+    </section>
+  );
+}
+
 /** Configuración: los embudos en orden y el editor de sus etapas. */
 export function EmbudosPanel({ camposPedibles, onCambio }) {
   const { data: embudos, error, reload } = useResource(negociacionesApi.embudos);
   const [elegido, setElegido] = useState(null);
   const [ordenando, setOrdenando] = useState(false);
+  // Tras una copia nueva cambia lo que hay para cargar.
+  const [copias, setCopias] = useState(0);
+  const avisarCopia = useCallback(() => setCopias(valor => valor + 1), []);
   if (error) return <ErrorCarga titulo="No se pudieron cargar los embudos." error={error} onRetry={reload} />;
   if (!embudos) return <Cargando label="Cargando los embudos" />;
 
@@ -193,10 +292,12 @@ export function EmbudosPanel({ camposPedibles, onCambio }) {
           </ul>
           <Button variant="ghost" size="sm" className="mt-1 w-full" onClick={() => setElegido('nuevo')}><Plus className="h-4 w-4" aria-hidden="true" /> Embudo nuevo</Button>
         </section>
+        <Copia onCopiada={avisarCopia} />
+        <Carga key={copias} onCargada={refrescar} />
       </div>
       {nuevo || embudo
         ? <Editor key={nuevo ? 'nuevo' : `${embudo.id}-${embudo.version}`} embudo={embudo} camposPedibles={camposPedibles} onCancelar={() => setElegido(null)} onGuardado={(guardado) => { setElegido(guardado.id); refrescar(); }} />
-        : <EmptyState title="Todavía no hay embudos">Crea el primero con las etapas que usa el área.</EmptyState>}
+        : <EmptyState title="Todavía no hay embudos">Trae los de Bitrix24 con sus etapas actuales o crea uno nuevo.</EmptyState>}
     </div>
   );
 }
