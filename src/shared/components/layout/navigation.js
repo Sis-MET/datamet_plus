@@ -32,6 +32,9 @@ export const tienePermiso = (user, clave) => isSystemAdmin(user)
  */
 export const veControlCambios = (user) => isSystemAdmin(user) || esJefeDe('calibracion')(user);
 
+/** Las salidas de cada área se prueban junto con Negociaciones: mientras tanto, solo Sistemas. */
+export const veSalidas = (user) => isSystemAdmin(user) || (Array.isArray(user?.enPruebas) && !user.enPruebas.includes('negociaciones'));
+
 // Módulos de la aplicación. `inNav` refleja los accesos visibles en la barra
 // lateral: Salidas del personal solo se abre desde una vista guardada.
 // `sections` son las pestañas del apartado (/<apartado>/<sección>): en la
@@ -83,6 +86,8 @@ export const APP_VIEWS = {
     // certificado de cada servicio.
     sections: [
       { id: 'cronograma', label: 'Cronograma interno' },
+      // Servicios a clientes: lo mismo que muestra el Cronograma Métrica. En pruebas con Negociaciones.
+      { id: 'salidas', label: 'Salidas de servicio', visible: veSalidas },
       // Desplegable: el inventario de equipos del laboratorio y, aparte, el
       // estado de los patrones (pesas y termohigrómetros) para los
       // certificados; los datos se cargan siempre en la ficha de cada equipo.
@@ -130,6 +135,7 @@ export const APP_VIEWS = {
     sections: [
       { id: 'informes', label: 'Informes de servicio' },
       { id: 'proximos', label: 'Próximos servicios' },
+      { id: 'salidas', label: 'Salidas de servicio', visible: veSalidas },
       // Lo que requiere atención y el correo diario, como en Calibración.
       { id: 'avisos', label: 'Alertas y avisos' },
       { id: 'tiempos', label: 'Tiempos de servicio', permiso: 'tiempos.soporte.ver' },

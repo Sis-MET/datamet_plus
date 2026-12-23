@@ -58,9 +58,20 @@ router.post('/cotizaciones/:id/respuesta', cotizaciones.responder);
 router.post('/cotizaciones/:id/nueva', cotizaciones.nuevaRevision);
 router.post('/cotizaciones/:id/anulacion', cotizaciones.anular);
 
+// Órdenes de trabajo y salidas de cada área.
+router.get('/ordenes', cotizaciones.ordenes);
+router.post('/ordenes', cotizaciones.crearOrden);
+router.get('/ordenes/recursos', cotizaciones.recursos);
+router.get('/ordenes/disponibilidad', cotizaciones.disponibilidad);
+router.get('/ordenes/:id', cotizaciones.orden);
+router.post('/ordenes/:id/programacion', cotizaciones.programarOrden);
+router.post('/ordenes/:id/conclusion', cotizaciones.concluirOrden);
+router.post('/ordenes/:id/anulacion', cotizaciones.anularOrden);
+
 router.post('/', controller.crear);
 router.get('/:id', controller.getNegociacion);
 router.get('/:id/bitrix', controller.detalleBitrix);
+router.get('/:id/ordenes', cotizaciones.ordenesDe);
 router.put('/:id', controller.editar);
 router.post('/:id/etapa', controller.mover);
 router.post('/:id/notas', controller.agregarNota);

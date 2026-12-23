@@ -65,7 +65,7 @@ const revisarMovimientos = async (newRequest, reglas, personal) => {
   let creadas = 0;
   for (const mov of movimientos) {
     const ficha = { ...mapFicha(mov), embudoId: mov.embudo_del_movimiento, etapaId: mov.etapa_despues ?? mov.etapa_id };
-    const aviso = mov.tipo === 'COTIZACION' ? dom.leerDatos(mov) : null;
+    const aviso = ['COTIZACION', 'ORDEN'].includes(mov.tipo) ? dom.leerDatos(mov) : null;
     for (const evento of dom.eventosDe(mov)) {
       for (const regla of reglas.filter(item => item.evento === evento && dom.alcanza(item, ficha))) {
         for (const usuarioId of dom.destinatariosDe(regla, { ...ficha, ...aviso }, personal)) {
@@ -76,7 +76,7 @@ const revisarMovimientos = async (newRequest, reglas, personal) => {
         }
       }
     }
-    // Una revisión respondida resuelve lo que estaba por hacer.
+    // Una revisión respondida o una orden confirmada resuelven lo que estaba por hacer.
     if (aviso?.cierra) {
       await run(`UPDATE dbo.APP_ALERTAS SET resuelta_en = SYSUTCDATETIME(), resuelta_por = 'sistema' WHERE negociacion_id = @id AND resuelta_en IS NULL AND clave LIKE @clave`,
         [['id', sql.Int, mov.id], ['clave', sql.VarChar(120), `%:${aviso.cierra}:${aviso.origen}:%`]], newRequest());

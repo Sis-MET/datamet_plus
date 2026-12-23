@@ -7,14 +7,18 @@ export const EVENTOS = {
   DETENIDA: { label: 'Hay negociaciones detenidas', corto: 'Detenidas en', ayuda: 'Las que pasaron los días que puso cada etapa. Cada persona recibe una sola alerta con todas las suyas.' },
   REVISION: { label: 'Una cotización espera revisión', corto: 'Revisión pedida en', ayuda: 'Se resuelve sola cuando el área responde.' },
   REVISADA: { label: 'Un área respondió la revisión', corto: 'Revisión respondida en', ayuda: 'Aprobada u observada.' },
-  ACEPTADA: { label: 'El cliente aceptó una cotización', corto: 'Cotización aceptada en', ayuda: 'Al registrar su respuesta.' },
+  ACEPTADA: { label: 'El cliente aceptó una cotización', corto: 'Cotización aceptada en', ayuda: 'Al registrarlo se crean las órdenes por confirmar.' },
+  PREORDEN: { label: 'Hay una orden por confirmar', corto: 'Orden por confirmar en', ayuda: 'Se resuelve sola cuando el jefe la confirma o la anula.' },
+  ORDEN: { label: 'Se programó o reprogramó un servicio', corto: 'Servicio programado en', ayuda: 'Al confirmar la orden o cambiar sus fechas.' },
+  CONCLUIDA: { label: 'Un servicio concluyó', corto: 'Servicio concluido en', ayuda: 'Cuando el área lo marca.' },
   FECHA: { label: 'Se acerca la fecha prevista', corto: 'Fecha prevista en', ayuda: 'Si pasa de etapa antes, la alerta se resuelve sola.' },
 };
 
-/** Destinatarios que dependen de cada caso. Los dos últimos valen para cotizaciones. */
+/** Destinatarios que dependen de cada caso. Los tres últimos valen para cotizaciones y órdenes. */
 export const DESTINOS = {
   RESPONSABLE: { label: 'Responsable de la negociación', corto: 'el responsable' },
   JEFE_AREA: { label: 'Jefe del área que hace el servicio', corto: 'el jefe del área del servicio' },
+  TECNICOS: { label: 'Técnicos de la orden', corto: 'los técnicos de la orden' },
   AUTOR: { label: 'Quien preparó la cotización', corto: 'quien preparó la cotización' },
 };
 

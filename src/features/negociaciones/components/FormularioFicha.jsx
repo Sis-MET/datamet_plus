@@ -5,6 +5,7 @@ import { FieldLabel } from '../../calibration/components/primitives';
 import { INCLUYE, MONEDAS } from '../domain/negociaciones';
 import { usePlantas } from '../hooks/usePlantas';
 import { BuscadorCliente } from './BuscadorCliente';
+import { CupoFecha } from './Cupo';
 
 function Campo({ label, hint, className, resaltado, children }) {
   const id = useId();
@@ -100,7 +101,7 @@ export function FormularioFicha({ form, onChange, personal, faltan = [], disable
       <Campo label="Cotización" resaltado={falta('cotizacion')}>{texto('cotizacion', { maxLength: 400 })}</Campo>
       <Campo label="Orden de compra" resaltado={falta('ordenCompra')}>{texto('ordenCompra', { maxLength: 200 })}</Campo>
       <Campo label="Fecha prevista" hint="cierre o servicio" resaltado={falta('fechaPrevista')}>
-        {texto('fechaPrevista', { type: 'date', className: 'field h-11 tabular-nums' })}
+        {(id) => (<>{texto('fechaPrevista', { type: 'date', className: 'field h-11 tabular-nums' })(id)}<CupoFecha fecha={form.fechaPrevista} areas={[form.incluyeCal && 'CAL', form.incluyeSt && 'ST'].filter(Boolean)} /></>)}
       </Campo>
       {(conMotivo || form.motivoPerdida || falta('motivoPerdida')) && (
         <Campo label="Motivo de la pérdida" resaltado={falta('motivoPerdida')}>{texto('motivoPerdida', { maxLength: 300 })}</Campo>

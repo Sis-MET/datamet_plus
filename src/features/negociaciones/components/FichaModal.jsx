@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { ArrowRight, Ban, FilePenLine, FileText, MessageSquareText, PlusCircle, TriangleAlert } from 'lucide-react';
+import { ArrowRight, Ban, CalendarCheck, FilePenLine, FileText, MessageSquareText, PlusCircle, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dropdown } from '../../calibration/components/Dropdown';
 import { BlockTitle, CancelButton, DangerButton, FieldLabel, Modal, ModalColumns, ModalSection, PrimaryButton } from '../../calibration/components/primitives';
@@ -13,7 +13,7 @@ import { FormularioFicha } from './FormularioFicha';
 import { ServiciosFicha } from './ServiciosFicha';
 import { PuntoEtapa } from './comunes';
 
-const ICONO_MOVIMIENTO = { CREACION: PlusCircle, ETAPA: ArrowRight, EDICION: FilePenLine, NOTA: MessageSquareText, ANULACION: Ban, COTIZACION: FileText };
+const ICONO_MOVIMIENTO = { CREACION: PlusCircle, ETAPA: ArrowRight, EDICION: FilePenLine, NOTA: MessageSquareText, ANULACION: Ban, COTIZACION: FileText, ORDEN: CalendarCheck };
 
 const valorCambio = (valor) => (valor === null || valor === '' ? 'vacío' : valor === true ? 'sí' : valor === false ? 'no' : String(valor));
 

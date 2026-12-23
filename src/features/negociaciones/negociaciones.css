@@ -62,3 +62,10 @@
   .neg-tablero { grid-auto-columns: 86%; }
   .neg-columna { height: max(420px, calc(100dvh - 210px)); }
 }
+
+/* Salidas de un área: siete días en columnas; en pantallas angostas, uno debajo del otro. */
+.neg-semana { display: grid; gap: 8px; }
+
+@media (min-width: 1024px) {
+  .neg-semana { grid-template-columns: repeat(5, minmax(0, 1fr)) repeat(2, minmax(0, 0.7fr)); min-height: 320px; }
+}

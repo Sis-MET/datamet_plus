@@ -13,6 +13,9 @@ const EVENTOS = Object.freeze({
   REVISION: 'Una cotización espera revisión',
   REVISADA: 'Un área respondió la revisión',
   ACEPTADA: 'El cliente aceptó una cotización',
+  PREORDEN: 'Hay una orden por confirmar',
+  ORDEN: 'Se programó un servicio',
+  CONCLUIDA: 'Un servicio concluyó',
 });
 
 const normalizar = (valor) => normalizeArea(valor).replace(/\s+/g, ' ');
@@ -34,8 +37,8 @@ const eventosDe = (mov) => {
   if (mov.tipo === 'CREACION') return ['NUEVA', ...(mov.responsable_id ? ['ASIGNADA'] : [])];
   if (mov.tipo === 'ETAPA') return ['ETAPA'];
   if (mov.tipo === 'EDICION') return leerDatos(mov).responsableId ? ['ASIGNADA'] : [];
-  // Las cotizaciones dicen ellas mismas qué avisan.
-  if (mov.tipo === 'COTIZACION') return [leerDatos(mov).evento].filter(evento => evento in EVENTOS);
+  // Las cotizaciones y las órdenes dicen ellas mismas qué avisan.
+  if (['COTIZACION', 'ORDEN'].includes(mov.tipo)) return [leerDatos(mov).evento].filter(evento => evento in EVENTOS);
   return [];
 };
 
@@ -44,14 +47,15 @@ const alcanza = (regla, { embudoId, etapaId }) => (!regla.embudoId || regla.embu
 
 /**
  * Personas activas a las que llega: el responsable, una persona, un grupo (área,
- * cargo o ambos) o, en una cotización, el jefe del área que hace el servicio o
- * quien la preparó.
+ * cargo o ambos) o, en una cotización u orden, el jefe del área que hace el
+ * servicio, sus técnicos o quien la preparó.
  */
-const destinatariosDe = (regla, { responsableId, areas = [], autorId = null }, personal) => {
+const destinatariosDe = (regla, { responsableId, areas = [], tecnicos = [], autorId = null }, personal) => {
   const ids = new Set();
   for (const destino of regla.destinatarios) {
     if (destino.tipo === 'RESPONSABLE' && responsableId) ids.add(responsableId);
     else if (destino.tipo === 'PERSONA') ids.add(destino.usuarioId);
+    else if (destino.tipo === 'TECNICOS') tecnicos.forEach(id => ids.add(id));
     else if (destino.tipo === 'AUTOR' && autorId) ids.add(autorId);
     else if (destino.tipo === 'JEFE_AREA') {
       for (const persona of personal) if (normalizar(persona.cargo) === 'jefe de area' && areas.some(area => AREAS[area] === normalizar(persona.area))) ids.add(persona.id);
@@ -84,7 +88,7 @@ const alertaDeFicha = (regla, evento, ficha, marca) => ({
   enlace: enlaceFicha(ficha), clave: `${regla.id}:${evento}:${ficha.id}:${marca}`,
 });
 
-/** Alerta de una cotización: el movimiento trae su título y su enlace. */
+/** Alerta de una cotización o una orden: el movimiento trae su título y su enlace. */
 const alertaDeAviso = (regla, evento, ficha, aviso, marca) => ({
   reglaId: regla.id, clase: regla.clase, negociacionId: ficha.id, titulo: cortar(aviso.titulo, 200),
   detalle: cortar([ficha.titulo, ficha.empresa].filter(Boolean).join(' · '), 500), enlace: aviso.enlace, clave: `${regla.id}:${evento}:${aviso.origen}:${marca}`,
@@ -107,7 +111,7 @@ const resumenDetenidas = (regla, fichas) => {
   };
 };
 
-const TIPOS_DESTINO = Object.freeze(['RESPONSABLE', 'PERSONA', 'GRUPO', 'JEFE_AREA', 'AUTOR']);
+const TIPOS_DESTINO = Object.freeze(['RESPONSABLE', 'PERSONA', 'GRUPO', 'JEFE_AREA', 'TECNICOS', 'AUTOR']);
 
 const leerDestinatarios = (json) => {
   try {

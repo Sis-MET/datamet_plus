@@ -1,7 +1,9 @@
 /**
- * Cotizaciones y tarifas en pantalla. Los cálculos son los mismos del
+ * Cotizaciones, tarifas y órdenes en pantalla. Los cálculos son los mismos del
  * servidor (cotizador.domain.js), que los vuelve a hacer al guardar.
  */
+
+import { isNonWorkingDay } from '../../calendar/utils/holidays';
 
 export const AREAS = { CAL: 'Calibración', ST: 'Soporte técnico', LOG: 'Logística', COM: 'Repuestos y otros' };
 export const AREAS_SERVICIO = ['CAL', 'ST'];
@@ -15,6 +17,13 @@ export const ESTADOS_COTIZACION = {
   ACEPTADA: { label: 'Aceptada', tone: 'success' },
   RECHAZADA: { label: 'No aceptada', tone: 'danger' },
   REEMPLAZADA: { label: 'Reemplazada', tone: 'neutral' },
+  ANULADA: { label: 'Anulada', tone: 'neutral' },
+};
+
+export const ESTADOS_ORDEN = {
+  PREORDEN: { label: 'Por confirmar', tone: 'warning' },
+  CONFIRMADA: { label: 'Programada', tone: 'info' },
+  CONCLUIDA: { label: 'Concluida', tone: 'success' },
   ANULADA: { label: 'Anulada', tone: 'neutral' },
 };
 
@@ -114,4 +123,29 @@ export const problemaTarifa = ({ servicios, categorias, precios }) => {
   return null;
 };
 
+// ─── Órdenes ───────────────────────────────────────────────────────────────
+
+export const fechaCorta = (iso) => (iso ? iso.split('-').reverse().slice(0, 2).join('/') : '');
 export const fechaLarga = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+
+/** «15/01» o «15/01 al 18/01». */
+export const textoFechas = ({ desde, hasta }) => (!desde ? null : desde === hasta ? fechaCorta(desde) : `${fechaCorta(desde)} al ${fechaCorta(hasta)}`);
+
+export const CUPO = {
+  LIBRE: { label: 'Libre', tone: 'success' },
+  CUPO: { label: 'Con cupo', tone: 'warning' },
+  LLENO: { label: 'Lleno', tone: 'danger' },
+};
+
+/** «2 de 4 técnicos ocupados». */
+export const textoCupo = ({ ocupados, total }) => (total ? `${ocupados} de ${total} ${total === 1 ? 'técnico ocupado' : 'técnicos ocupados'}` : 'el área no tiene técnicos activos');
+
+/** Feriado fijo de Bolivia, con la misma lista del Cronograma. */
+export const esFeriado = (iso) => { const fecha = new Date(`${iso}T12:00:00`); return fecha.getDay() !== 0 && isNonWorkingDay(fecha).isNonWorking; };
+
+const DIA_MS = 86400000;
+export const sumarDias = (iso, dias) => new Date(Date.parse(`${iso}T00:00:00Z`) + dias * DIA_MS).toISOString().slice(0, 10);
+/** Lunes de la semana de una fecha. */
+export const lunesDe = (iso) => sumarDias(iso, -((new Date(`${iso}T00:00:00Z`).getUTCDay() + 6) % 7));
+export const semanaDe = (iso) => Array.from({ length: 7 }, (_, i) => sumarDias(lunesDe(iso), i));
+export const nombreDia = (iso) => new Intl.DateTimeFormat('es-BO', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`)).replace('.', '');

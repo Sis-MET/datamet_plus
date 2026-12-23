@@ -1,7 +1,7 @@
 /**
  * Cotizaciones de servicios (migración 047), siempre unidas a su negociación.
  * Una enviada no se modifica: se hace otra revisión, y la anterior queda como
- * se envió.
+ * se envió. Al aceptarla el cliente se crea una preorden por área.
  */
 const alertas = require('./alertas.service');
 const dom = require('./cotizador.domain');
@@ -98,6 +98,7 @@ const tomarSecuencia = async (newRequest, { cliente, letra, gestion }) => {
     }
   };
   await agregar('SELECT codigo FROM dbo.CRM_COTIZACIONES WHERE codigo LIKE @patron');
+  await agregar('SELECT codigo FROM dbo.CRM_ORDENES WHERE codigo LIKE @patron');
   await agregar('SELECT DISTINCT cotizacion AS codigo FROM DATA_CRONOGRAMA WHERE cotizacion LIKE @patron');
   await agregar('SELECT DISTINCT cotizacion AS codigo FROM dbo.CRM_NEGOCIACIONES WHERE cotizacion LIKE @patron');
   const existe = await run("SELECT 1 AS si FROM sys.tables WHERE name = 'COM_BITRIX_COTIZACIONES'", [], newRequest());
@@ -266,6 +267,9 @@ const responder = (id, { version, acepta, ordenCompra, motivo }, user) => paso(i
   await actualizarNegociacion(newRequest, row, ordenCompra);
   await anotar(newRequest, row.negociacion_id, `El cliente aceptó ${row.codigo}.${ordenCompra ? ` Orden de compra ${ordenCompra}.` : ''}`, actor,
     { evento: 'ACEPTADA', areas: dom.areasDe(cotizacion.lineas), titulo: `El cliente aceptó ${row.codigo}`, enlace: `/negociaciones/cotizaciones/${id}`, origen: `COT${id}` });
+  // Se carga aquí: órdenes también usa este servicio para tomar sus números.
+  const neg = await leerNegociacion(newRequest, row.negociacion_id);
+  await require('./ordenes.service').crearDesdeCotizacion(newRequest, { cotizacion: { ...cotizacion, id }, negociacion: neg, actor });
 });
 
 /** Otra revisión con el mismo número: copia todo y queda en borrador. */

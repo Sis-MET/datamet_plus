@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  borradorDeTarifa, calcularTotales, cuerpoDeCotizacion, cuerpoDeTarifa, describirLinea, indicePrecios, leerNumero, lineaNueva, precioSugerido, problemaCotizacion, problemaTarifa,
+  borradorDeTarifa, calcularTotales, cuerpoDeCotizacion, cuerpoDeTarifa, describirLinea, esFeriado, indicePrecios, leerNumero, lineaNueva, precioSugerido, problemaCotizacion, problemaTarifa, semanaDe, textoCupo, textoFechas,
 } from './cotizaciones';
 
 describe('cálculo de una cotización', () => {
@@ -36,12 +36,20 @@ describe('cálculo de una cotización', () => {
   });
 });
 
-describe('tarifas', () => {
+describe('tarifas y agenda', () => {
   it('una tarifa va y vuelve con sus precios', () => {
     const tarifa = { version: 2, servicios: [{ id: 1, codigo: 'X', nombre: 'A', porCategoria: true, activo: true }, { id: 3, codigo: null, nombre: 'B', porCategoria: false, activo: true }], categorias: [{ id: 2, nombre: 'C', detalle: null, activo: true }] };
     const borrador = borradorDeTarifa(tarifa, [{ servicioId: 1, categoriaId: 2, precio: 10.5 }, { servicioId: 3, categoriaId: null, precio: 5 }, { servicioId: 99, categoriaId: null, precio: 1 }]);
     expect(borrador.precios).toEqual({ 's1|c2': '10,5', 's3|': '5' });
     expect(cuerpoDeTarifa(borrador, true)).toMatchObject({ version: 2, confirmar: true, precios: [{ servicio: 's1', categoria: 'c2', precio: 10.5 }, { servicio: 's3', categoria: null, precio: 5 }] });
     expect(problemaTarifa({ ...borrador, precios: { 's1|c2': 'abc' } })).toMatch(/no es un número/);
+  });
+
+  it('describe fechas, semanas y cupo', () => {
+    expect(textoFechas({ desde: '2027-01-15', hasta: '2027-01-18' })).toBe('15/01 al 18/01');
+    expect(textoFechas({ desde: null })).toBeNull();
+    expect(semanaDe('2027-01-17')).toEqual(['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15', '2027-01-16', '2027-01-17']);
+    expect(textoCupo({ ocupados: 2, total: 4 })).toBe('2 de 4 técnicos ocupados');
+    expect(['2026-12-25', '2026-12-24', '2026-12-27'].map(esFeriado)).toEqual([true, false, false]);
   });
 });

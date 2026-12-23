@@ -45,6 +45,15 @@ export const negociacionesApi = {
   // paso: revision, revision/respuesta, envio, respuesta, nueva o anulacion.
   pasoCotizacion: (id, paso, body) => unwrap(api.post(`/negociaciones/cotizaciones/${id}/${paso}`, body)),
 
+  ordenes: (params) => unwrap(api.get('/negociaciones/ordenes', params)),
+  ordenesDe: (negociacionId) => unwrap(api.get(`/negociaciones/${negociacionId}/ordenes`)),
+  orden: (id) => unwrap(api.get(`/negociaciones/ordenes/${id}`)),
+  crearOrden: (body) => unwrap(api.post('/negociaciones/ordenes', body)),
+  // paso: programacion, conclusion o anulacion.
+  pasoOrden: (id, paso, body) => unwrap(api.post(`/negociaciones/ordenes/${id}/${paso}`, body)),
+  recursos: (area) => unwrap(api.get('/negociaciones/ordenes/recursos', { area })),
+  disponibilidad: (params) => unwrap(api.get('/negociaciones/ordenes/disponibilidad', params)),
+
   estadoCarga: () => unwrap(api.get('/negociaciones/carga')),
   cargar: () => unwrap(api.post('/negociaciones/carga', {}, { timeout: 120000 })),
 

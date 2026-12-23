@@ -73,7 +73,7 @@ const embudo = {
 const version = z.coerce.number({ error: 'Falta la versión de la ficha.' }).int().min(1);
 
 const destinatario = z.discriminatedUnion('tipo', [
-  z.object({ tipo: z.enum(['RESPONSABLE', 'JEFE_AREA', 'AUTOR']) }),
+  z.object({ tipo: z.enum(['RESPONSABLE', 'JEFE_AREA', 'TECNICOS', 'AUTOR']) }),
   z.object({ tipo: z.literal('PERSONA'), usuarioId: id('Elige la persona.') }),
   z.object({ tipo: z.literal('GRUPO'), area: opcionalTexto(60), cargo: opcionalTexto(60) })
     .refine(grupo => grupo.area || grupo.cargo, 'Elige el área o el cargo del grupo.'),
@@ -96,8 +96,12 @@ const filtros = {
   detenidas: booleano.optional().default(false),
 };
 
+const fechaRequerida = (message) => z.iso.date({ error: message });
+const hora = opcional(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida.')).optional().default(null);
 const montoRequerido = monto.refine(value => value !== null, 'Escribe el precio.');
 const area = z.enum(['CAL', 'ST'], { error: 'Área inválida.' });
+
+const equipo = z.object({ codMetrica: opcionalTexto(30), descripcion: textoRequerido(300, 'Falta la descripción del equipo.'), servicio: opcionalTexto(200).transform(value => value || 'Servicio') });
 
 const lineaCotizacion = z.object({
   area: z.enum(Object.keys(AREAS), { error: 'Área inválida.' }),
@@ -144,6 +148,14 @@ const schemas = {
   revisionCotizacion: z.object({ version, area, aprobar: booleano, nota: opcionalTexto(1000) }),
   respuestaCotizacion: z.object({ version, acepta: booleano, ordenCompra: opcionalTexto(200), motivo: opcionalTexto(300) }),
   equiposDe: z.object({ codigo: z.string().trim().regex(/^\d{4}(-\d{2,3})?$/, 'Código de cliente o planta inválido.') }),
+  areaOrden: z.object({ area }),
+  listaOrdenes: z.object({ area, desde: fechaRequerida('Fecha inválida.'), hasta: fechaRequerida('Fecha inválida.'), q: filtro(z.string().trim().max(80)) }),
+  disponibilidad: z.object({ area, desde: fechaRequerida('Fecha inválida.'), hasta: fechaRequerida('Fecha inválida.'), sinOrden: filtro(id()) }),
+  crearOrden: z.object({ area, plantaCodigo: textoRequerido(20, 'Elige la planta.'), servicio: textoRequerido(300, 'Escribe qué servicio es.', 3), lugar: z.enum(['PLANTA', 'TALLER']), fechaSolicitada: opcional(fechaRequerida('Fecha inválida.')).optional().default(null), nota: opcionalTexto(1000), equipos: z.array(equipo).max(500).optional().default([]) }),
+  programarOrden: z.object({
+    version, plantaCodigo: textoRequerido(20, 'Elige la planta: el código de la orden la lleva.'), desde: fechaRequerida('Elige el primer día.'), hasta: fechaRequerida('Elige el último día.'), finDeSemana: booleano.optional().default(false),
+    horaInicio: hora, horaFin: hora, personas: z.array(id()).min(1, 'Elige al menos un técnico.').max(20, 'Hasta 20 personas por salida.'), vehiculoId: opcional(id()).optional().default(null), lugar: z.enum(['PLANTA', 'TALLER']), nota: opcionalTexto(1000), equipos: z.array(equipo).max(500),
+  }).refine(datos => Boolean(datos.horaInicio) === Boolean(datos.horaFin), 'Escribe la hora de inicio y la de fin, o ninguna.'),
   buscarClientes: z.object({ q: textoRequerido(80, 'Escribe al menos 2 caracteres para buscar.', 2) }),
   tablero: z.object({ embudo: filtro(id('Embudo inválido.')), ...filtros }),
   masFichas: z.object({ desde: z.coerce.number().int().min(0).max(100000).default(0), ...filtros }),

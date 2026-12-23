@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { Button } from '../../shared/components/ui/Button';
 import { cn } from '../../shared/utils/cn';
 import { navegar, rutaDe, usePestanaRuta } from '../../shared/navigation/ruta';
+import { SalidasPanel } from '../negociaciones/components/SalidasPanel';
 import { safeStorage } from '../../shared/utils/storage';
 import { calibrationApi } from './api/calibration';
 import { useCalibrationPlan } from './hooks/useCalibrationPlan';
@@ -59,7 +60,7 @@ import './calibration.css';
 
 const TAB_KEY = 'datamet_cal_tab';
 const VIEW_KEY = 'datamet_cal_view';
-const TABS = ['cronograma', 'equipos', 'actividades', 'certificados', 'emitidos', 'patrones', 'alertas', 'tiempos', 'cumplimiento', 'metodo', 'validacion', 'servicemet'];
+const TABS = ['cronograma', 'salidas', 'equipos', 'actividades', 'certificados', 'emitidos', 'patrones', 'alertas', 'tiempos', 'cumplimiento', 'metodo', 'validacion', 'servicemet'];
 // Secciones que no muestran el plan anual.
 const SIN_PLAN = new Set(['servicemet', 'certificados', 'emitidos', 'patrones', 'metodo', 'validacion', 'tiempos']);
 const VIEWS = ['anio', 'mes', 'agenda'];
@@ -298,6 +299,8 @@ export function CalibrationPage() {
       <div className="vt-panel flex flex-col gap-4">
       {/* Versiones de ServiceMET y servicios de calibración: no dependen del plan anual. */}
       {tab === 'servicemet' && <ServiceMetPanel />}
+
+      {tab === 'salidas' && <SalidasPanel area="CAL" ordenId={Number(detalle[0]) || null} onAbrir={(id) => irADetalle([id])} onCerrar={() => irADetalle([])} />}
       {/* Configuración del método por versiones (fase 6). */}
       {tab === 'metodo' && <MetodoPagina />}
       {/* Validación del motor con los ejemplos publicados (7.11.2). */}

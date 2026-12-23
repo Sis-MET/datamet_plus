@@ -371,7 +371,20 @@ const upsertScheduleAssignments = async (data, actor) => {
   });
 };
 
+/**
+ * Guarda varias asignaciones dentro de una transacción ajena (las órdenes de
+ * trabajo): con las mismas reglas de horario, vehículo y autoría.
+ */
+const guardarAsignacionesEn = async (assignments, createRequest, actor) => {
+  const results = [];
+  for (const assignment of assignments) {
+    results.push(await executeUpsertScheduleCell(validateScheduleInput(assignment), createRequest, actor));
+  }
+  return results;
+};
+
 module.exports = {
+  guardarAsignacionesEn,
   upsertScheduleCell,
   upsertScheduleAssignments,
   calculateHourTotal,

@@ -250,7 +250,7 @@ function Contenido({ cotizacion, tarifas, onCotizacion }) {
       )}
       {paso === 'aceptacion' && (
         <PasoModal titulo="El cliente aceptó" boton="Registrar aceptación" ocupado={ocupado} onClose={() => setPaso(null)} onConfirmar={async (close) => { if (await hacerPaso('respuesta', { acepta: true, ordenCompra: texto, motivo: '' }, 'Aceptada. Se crearon las preórdenes de cada área.')) close(); else setPaso(null); }}>
-          <p className="text-[13.5px] text-fg-muted">La negociación recibe su código y su monto.</p>
+          <p className="text-[13.5px] text-fg-muted">Se crea una orden de trabajo por confirmar en cada área y se avisa a su jefe.</p>
           <label className="block"><span className="field-label">Orden de compra <span className="font-normal text-fg-subtle">si la hay</span></span><input data-autofocus value={texto} onChange={(event) => setTexto(event.target.value)} maxLength={200} className="field h-11" /></label>
         </PasoModal>
       )}
